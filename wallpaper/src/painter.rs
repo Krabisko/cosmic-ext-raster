@@ -153,3 +153,42 @@ impl Painter {
         Ok(true)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What the running wallpaper must notice by itself: another scene, an edited file, a switch.
+    #[test]
+    fn changes_show_up_while_running() {
+        let Ok(gpu) = Gpu::new(crate::gpu::instance(), None) else {
+            eprintln!("no graphics card here: not tested");
+            return;
+        };
+        let dir = std::env::temp_dir().join(format!("ascii-wallpaper-painter-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let (one, two) = (dir.join("one.txt"), dir.join("two.txt"));
+        fs::write(&one, "sky: off\n--- layer\n####\n").unwrap();
+        fs::write(&two, "sky: off\n--- layer\n@@@@@@@@\n").unwrap();
+        let mut config = Config { game_sync: false, scene: one.to_str().unwrap().into(), font: "monospace".into(), ..Config::default() };
+        let mut painter = Painter::new(Size::new(640, 360, 360));
+        let (data, now) = (Data::default(), Local::now());
+        let mut look = |config: &Config| {
+            let new = painter.draw(&gpu, config, &data, now, 1.0, false).unwrap();
+            (new, gpu.read(painter.sheet.as_ref().unwrap()).unwrap())
+        };
+        let (_, first) = look(&config);
+        assert_eq!(look(&config), (false, first.clone()), "nothing changed, nothing drawn");
+        config.scene = two.to_str().unwrap().into();
+        let (new, second) = look(&config);
+        assert!(new && second != first, "another scene");
+        config.on.show_clock = false;
+        let (new, third) = look(&config);
+        assert!(new && third != second, "a switch");
+        std::thread::sleep(Duration::from_millis(2100));
+        fs::write(&two, "sky: off\n--- layer\n@@@@@@@@\n@@@@@@@@\n@@@@@@@@\n").unwrap();
+        let (new, fourth) = look(&config);
+        assert!(new && fourth != third, "an edited file");
+        fs::remove_dir_all(dir).unwrap();
+    }
+}
