@@ -244,7 +244,7 @@ impl World {
             world.layers.push(layer);
         }
         if world.seasonal
-            && let Ok(start) = file.head("plants").parse()
+            && let Some(start) = file.head("plants").parse().ok().filter(|v| (0.0..=1.0).contains(v))
         {
             world.layers.push(world.plant_layer(start, ground));
         }
@@ -262,8 +262,8 @@ impl World {
 
         let mut dice = Dice::new(ordinal(now.day));
         let clear = matches!(icon, Icon::Clear | Icon::Partly);
-        let stars = match file.head("stars").parse() {
-            Ok(n) => n,
+        let stars = match file.head("stars").parse::<u16>() {
+            Ok(n) => n.min(2000),
             Err(_) if sky && clear => match now.phase {
                 Phase::Night => 420,
                 Phase::Day => 0,
@@ -511,7 +511,7 @@ impl World {
                 let turn = t * (0.9 + 0.35 * self.wind) + phase;
                 for x in &a.cells {
                     let moved = amp * x.up as f64 * ((turn + x.c as f64 * wave).sin() + gust);
-                    draw(x, x, x.r, x.c + moved.round() as i32, 1.0);
+                    draw(x, x, x.r, x.c.saturating_add(moved.round() as i32), 1.0);
                 }
             }
             Kind::Bob | Kind::Orbit => {
@@ -522,7 +522,7 @@ impl World {
                     (num("ry", 4.0) * turn.sin(), num("rx", 12.0) * turn.cos())
                 };
                 for x in &a.cells {
-                    draw(x, x, x.r + dr.round() as i32, x.c + dc.round() as i32, 1.0);
+                    draw(x, x, x.r.saturating_add(dr.round() as i32), x.c.saturating_add(dc.round() as i32), 1.0);
                 }
             }
             Kind::Fly => {
@@ -538,7 +538,7 @@ impl World {
                 for x in &a.cells {
                     let along = x.c as f64 - c0;
                     let swim = if wiggle != 0.0 { (wiggle * (along * wave + t * way + phase).sin()).round() } else { 0.0 };
-                    draw(x, x, x.r + (up + swim) as i32, (along + left) as i32, 1.0);
+                    draw(x, x, x.r.saturating_add((up + swim) as i32), (along + left) as i32, 1.0);
                 }
             }
             Kind::Drop => {
@@ -550,13 +550,13 @@ impl World {
                 let top = if speed > 0.0 { moved - h } else { self.rows as f64 - moved }.floor() as i32;
                 let side = (num("bob", 0.0) * (t * 0.8 + phase).sin()).round() as i32;
                 for x in &a.cells {
-                    draw(x, x, x.r - a.r0 + top, x.c + side, 1.0);
+                    draw(x, x, (x.r - a.r0).saturating_add(top), x.c.saturating_add(side), 1.0);
                 }
             }
             Kind::Scroll => {
-                let moved = (t * num("speed", 4.0)) as i64;
+                let moved = (t * num("speed", 4.0)).floor();
                 for x in &a.cells {
-                    draw(x, x, x.r, (x.c as i64 - moved).rem_euclid(WIDE as i64) as i32, 1.0);
+                    draw(x, x, x.r, wrap(x.c as f64 - moved, WIDE), 1.0);
                 }
             }
             Kind::Flow | Kind::Fall => {
@@ -572,10 +572,10 @@ impl World {
                     let (from_row, from_col) = if a.kind == Kind::Flow {
                         let y = row as f64;
                         let drift = t * speed * (0.75 + 0.5 * (y * 2.4).sin().abs()) + 1.5 * (t * 0.7 + y).sin();
-                        (row, (col as i64 - drift as i64).rem_euclid(w as i64) as i32)
+                        (row, wrap(col as f64 - drift.trunc(), w))
                     } else {
                         let drift = t * speed * (0.8 + 0.4 * (col as f64 * 2.4).sin().abs());
-                        ((row as i64 - drift as i64).rem_euclid(h as i64) as i32, col)
+                        (wrap(row as f64 - drift.trunc(), h), col)
                     };
                     let source = a.cells.get(grid[(from_row * w + from_col) as usize] as usize).unwrap_or(x);
                     let light = 0.88 + 0.16 * (col as f64 * 0.35 - t * 1.6 + row as f64).sin();
@@ -600,7 +600,7 @@ impl World {
                     let (r, c) = (x.r as f64, x.c as f64);
                     let wave = (c * 0.13 + r * 0.1 - t * speed).sin() * (c * 0.05 + t * 0.37 * speed).sin();
                     let up = if amp != 0.0 { (amp * (c * 0.06 + t * 0.5).sin()).round() as i32 } else { 0 };
-                    draw(x, x, x.r + up, x.c, (0.72 + 0.38 * wave) as f32);
+                    draw(x, x, x.r.saturating_add(up), x.c, (0.72 + 0.38 * wave) as f32);
                 }
             }
             Kind::Pulse => {
@@ -816,7 +816,7 @@ impl World {
                     let rgb = scale(times([205.0, 205.0, 215.0], self.tint), 1.0 - 0.6 * age as f32);
                     for dx in [-1.0, 0.0, 1.0] {
                         let ink = Ink { fill: 0.5 * (1.0 - age as f32), ..PLAIN };
-                        canvas.put((r + 0.4 * dx) as i32, (c + dx * (1.0 + age)) as i32, b"O0oo*~.."[(age * 8.0) as usize], rgb, ink);
+                        canvas.put((r + 0.4 * dx) as i32, (c + dx * (1.0 + age)) as i32, b"O0oo*~.."[((age * 8.0) as usize).min(7)], rgb, ink);
                     }
                 }
             }
@@ -872,6 +872,11 @@ impl World {
             _ => {}
         }
     }
+}
+
+/// The whole number `v` brought into 0..n.
+fn wrap(v: f64, n: i32) -> i32 {
+    (v.rem_euclid(n as f64) as i32).min(n - 1)
 }
 
 /// `n` places as three random numbers from 0 to 1, the same ones for the same seed.
@@ -1035,6 +1040,21 @@ mod tests {
     fn water_mirrors_the_scene() {
         let c = picture(&World::new(90, &file("default"), &usual()), 3.0);
         assert!(c.cells.iter().filter(|x| x.water > 0.0).count() > 500);
+    }
+
+    #[test]
+    fn absurd_numbers_do_not_crash() {
+        let kinds = ["sway amp=1e30", "bob amp=1e30 period=0", "orbit rx=-1e30 period=0", "fly speed=-1e20 span=1e20", "drop speed=1e30 gap=-1e30", "scroll speed=-1e20",
+            "flow speed=-1e20", "fall speed=1e30", "swirl squash=0 arms=1e9 speed=1e20", "shimmer amp=1e30", "pulse period=0", "blink period=0 off=-5", "type speed=-5 hold=-9",
+            "static n=0 i=-1 fps=1e30", "static r=1e12 c=-1e12", "static r=-1e12 c=1e12"];
+        for words in kinds {
+            let text = format!("stars: 2000000000\nplants: -1e20\nparticles: smoke@1e30,-1e30 smoke rain snow\n--- layer {words}\nab\ncd\n");
+            crate::scene::check(&text);
+            let w = World::new(90, &parse(&text), &usual());
+            for t in [-1e-17, 0.0, 3.3, 1e7] {
+                picture(&w, t);
+            }
+        }
     }
 
     #[test]

@@ -52,7 +52,13 @@ struct Window {
     waiting: Option<Instant>,
     /// Which picture is shown.
     shown: Option<(Size, u64)>,
-    group: Option<(Size, u64, wgpu::BindGroup)>,
+    /// For which sheet this was made.
+    group: Option<(u64, wgpu::BindGroup)>,
+    format: Option<wgpu::TextureFormat>,
+    /// Size on the desktop that was announced last.
+    placed: (u32, u32),
+    /// The desktop owes an answer; asking again each time would pile up requests behind covered windows.
+    asked: bool,
 }
 
 impl Window {
@@ -89,10 +95,11 @@ impl Drop for Window {
 
 struct Picture {
     painter: Painter,
-    /// Counts drawn pictures, and rebuilt textures.
+    /// Counts drawn pictures.
     drawn: u64,
     font: String,
-    font_changes: u64,
+    /// Number of the current sheet; no two sheets share one.
+    sheet: u64,
 }
 
 struct App {
@@ -107,10 +114,13 @@ struct App {
     windows: Vec<Window>,
     /// Old windows, kept until the new ones show something, so nothing flashes.
     retired: Vec<Window>,
+    retired_at: Instant,
+    sheets: u64,
     rebuild_at: Option<Instant>,
     instance: wgpu::Instance,
     gpu: Option<Gpu>,
-    show: Option<(wgpu::TextureFormat, wgpu::RenderPipeline)>,
+    /// One per colour format; monitors may differ.
+    show: HashMap<wgpu::TextureFormat, wgpu::RenderPipeline>,
     pictures: HashMap<Size, Picture>,
     config: Config,
     data: Arc<Data>,
@@ -134,10 +144,12 @@ pub fn run() -> Result<(), String> {
         scaler: globals.bind(&handle, 1..=1, ()).ok(),
         windows: vec![],
         retired: vec![],
+        retired_at: Instant::now(),
+        sheets: 0,
         rebuild_at: Some(Instant::now() + LET_OTHERS_START),
         instance: instance(),
         gpu: None,
-        show: None,
+        show: HashMap::new(),
         pictures: HashMap::new(),
         config: Config::load().unwrap_or_default(),
         data: Arc::default(),
@@ -199,7 +211,6 @@ impl App {
         match news {
             News::Data(config, data) => (self.config, self.data) = (*config, data),
             News::Covered => self.rebuild_at = Some(Instant::now() + LET_OTHERS_START),
-            News::Profile => {}
         }
     }
 
@@ -207,6 +218,7 @@ impl App {
     fn rebuild(&mut self) {
         self.rebuild_at = None;
         self.retired.append(&mut self.windows);
+        self.retired_at = Instant::now();
         for output in self.outputs.outputs().collect::<Vec<_>>() {
             self.add_window(output);
         }
@@ -239,6 +251,9 @@ impl App {
             waiting: None,
             shown: None,
             group: None,
+            format: None,
+            placed: (0, 0),
+            asked: false,
         });
     }
 
@@ -265,29 +280,31 @@ impl App {
         }
         self.last = started;
         let mut sizes = HashSet::new();
-        for i in 0..self.windows.len() {
-            if self.windows[i].free() {
-                self.prepare(i)?;
-                sizes.insert(self.windows[i].size());
-            }
+        // Decided once: waiting times go on while drawing.
+        let free: Vec<usize> = (0..self.windows.len()).filter(|i| self.windows[*i].free()).collect();
+        for &i in &free {
+            self.prepare(i)?;
+            sizes.insert(self.windows[i].size());
         }
         let Some(gpu) = &self.gpu else { return Ok(()) };
         for size in &sizes {
-            let picture = self.pictures.entry(*size).or_insert_with(|| Picture { painter: Painter::new(*size), drawn: 0, font: String::new(), font_changes: 0 });
-            if picture.font != self.config.font {
-                (picture.font, picture.font_changes) = (self.config.font.clone(), picture.font_changes + 1);
+            let picture = self.pictures.entry(*size).or_insert_with(|| Picture { painter: Painter::new(*size), drawn: 0, font: String::new(), sheet: 0 });
+            if picture.sheet == 0 || picture.font != self.config.font {
+                self.sheets += 1;
+                (picture.font, picture.sheet) = (self.config.font.clone(), self.sheets);
             }
             if picture.painter.draw(gpu, &self.config, &self.data, chrono::Local::now(), self.t, moving)? {
                 picture.drawn += 1;
             }
         }
-        for window in self.windows.iter_mut().filter(|w| w.free()) {
+        for i in free {
+            let window = &mut self.windows[i];
             let size = window.size();
             let picture = &self.pictures[&size];
             if window.shown == Some((size, picture.drawn)) {
                 continue;
             }
-            let (Some(screen), Some((_, show))) = (&window.screen, &self.show) else { continue };
+            let (Some(screen), Some(show)) = (&window.screen, window.format.and_then(|f| self.show.get(&f))) else { continue };
             let target = match screen.get_current_texture() {
                 Ok(target) => target,
                 Err(wgpu::SurfaceError::Timeout) => continue,
@@ -297,17 +314,21 @@ impl App {
                     continue;
                 }
             };
-            if window.group.as_ref().is_none_or(|g| (g.0, g.1) != (size, picture.font_changes)) {
+            if window.group.as_ref().is_none_or(|g| g.0 != picture.sheet) {
                 let sheet = picture.painter.sheet.as_ref().unwrap();
-                window.group = Some((size, picture.font_changes, gpu.show_group(sheet, show)));
+                window.group = Some((picture.sheet, gpu.show_group(sheet, show)));
             }
-            gpu.show(&target.texture.create_view(&Default::default()), show, &window.group.as_ref().unwrap().2);
+            gpu.show(&target.texture.create_view(&Default::default()), show, &window.group.as_ref().unwrap().1);
             let surface = window.layer.wl_surface();
-            surface.frame(&self.handle, surface.clone());
+            if !window.asked {
+                surface.frame(&self.handle, surface.clone());
+                window.asked = true;
+            }
             target.present();
             (window.shown, window.waiting) = (Some((size, picture.drawn)), Some(started));
         }
-        if !self.windows.is_empty() && self.windows.iter().all(|w| w.shown.is_some()) {
+        let replaced = !self.windows.is_empty() && self.windows.iter().all(|w| w.shown.is_some());
+        if replaced || self.retired_at.elapsed() > Duration::from_secs(5) {
             self.retired.clear();
         }
         self.pictures.retain(|size, _| self.windows.iter().any(|w| w.size() == *size));
@@ -318,6 +339,13 @@ impl App {
     fn prepare(&mut self, i: usize) -> Result<(), String> {
         let window = &mut self.windows[i];
         let pixels = window.pixels();
+        if window.placed != window.logical {
+            // The size on the desktop can change while the number of pixels stays.
+            if let Some(viewport) = &window.viewport {
+                viewport.set_destination(window.logical.0 as i32, window.logical.1 as i32);
+            }
+            (window.placed, window.shown) = (window.logical, None);
+        }
         if window.ready_for == pixels {
             return Ok(());
         }
@@ -355,8 +383,9 @@ impl App {
         // Colours are already prepared for the monitor, so no sRGB conversion.
         let format = can.formats.iter().copied().find(|f| matches!(f, wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Rgba8Unorm));
         let format = format.or(can.formats.first().copied()).ok_or("this graphics card cannot draw on the desktop")?;
-        if self.show.as_ref().is_none_or(|(f, _)| *f != format) {
-            self.show = Some((format, gpu.show_pipeline(format)));
+        self.show.entry(format).or_insert_with(|| gpu.show_pipeline(format));
+        if window.format.replace(format) != Some(format) {
+            window.group = None;
         }
         screen.configure(
             &gpu.device,
@@ -372,9 +401,8 @@ impl App {
                 view_formats: vec![],
             },
         );
-        match &window.viewport {
-            Some(viewport) => viewport.set_destination(window.logical.0 as i32, window.logical.1 as i32),
-            None => window.layer.wl_surface().set_buffer_scale(window.scale as i32),
+        if window.viewport.is_none() {
+            window.layer.wl_surface().set_buffer_scale(window.scale as i32);
         }
         (window.ready_for, window.shown) = (pixels, None);
         Ok(())
@@ -391,7 +419,7 @@ impl CompositorHandler for App {
 
     fn frame(&mut self, _: &Connection, _: &QueueHandle<Self>, surface: &WlSurface, _: u32) {
         if let Some(window) = self.window(surface) {
-            window.waiting = None;
+            (window.waiting, window.asked) = (None, false);
         }
     }
 

@@ -13,7 +13,6 @@ pub enum News {
     Data(Box<Config>, Arc<Data>),
     /// `cosmic-bg` started after us, so it now covers the wallpaper.
     Covered,
-    Profile,
 }
 
 /// Kept between runs, and read by the settings app.
@@ -48,11 +47,10 @@ pub fn start(send: impl Fn(News) -> bool + Clone + Send + 'static) {
     let profile = Profile::default();
     let (wake, woken) = mpsc::channel();
     {
-        let (send, profile) = (send.clone(), profile.clone());
+        let profile = profile.clone();
         thread::spawn(move || {
             follow_power_profile(&profile, || {
-                let _ = wake.send(());
-                send(News::Profile);
+                let _ = wake.send(()); // the worker passes it on
             });
             // Without a power profile service the channel must stay open.
             loop {
@@ -97,6 +95,7 @@ pub fn start(send: impl Fn(News) -> bool + Clone + Send + 'static) {
                 let wait = if answer.is_ok() { 900 } else { 120 };
                 next_weather = Instant::now() + Duration::from_secs(if city == config.city { wait } else { 0 });
                 match answer {
+                    _ if city != config.city => {} // the city was changed meanwhile
                     Ok(w) => (state.weather, state.weather_error) = (Some(w), None),
                     Err(e) => state.weather_error = Some(e), // keep the last reading
                 }

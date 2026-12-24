@@ -1,43 +1,91 @@
-# cosmic-ext-ascii-wallpaper
+# ASCII Wallpaper for COSMIC
 
-Animated ASCII wallpaper for COSMIC: clock, weather, system stats, and a scene for the last
-Steam game played. Motion follows the season, the time of day, the local weather and the
-power profile: 30 frames per second in "performance", 15 in "balanced", still in "power-saver".
+Live wallpapers made of coloured text characters, for the [COSMIC](https://system76.com/cosmic) desktop.
 
-Needs: gtk4-layer-shell, python-gobject, python-cairo, python-numpy, python-psutil,
-python-requests, and a C compiler (render.c is compiled on first start).
+![Five wallpapers in turn](docs/showcase.webp)
 
-- Settings app: "ASCII Wallpaper" in the launcher (source in `settings/`, Rust and libcosmic).
-  It edits `~/.config/cosmic-ext-ascii-wallpaper/config.toml` (see `config.example.toml`)
-- Rebuild the app: `cd settings && cargo build --release && install -m755 target/release/cosmic-ext-ascii-wallpaper-settings ~/.local/bin/`
-- Restart: `systemctl --user restart cosmic-ext-ascii-wallpaper`
-- Try a look: `python wallpaper.py --preview out.mp4 --appid 413150 --season autumn --weather 63 --hour 18`
-- Redraw the bundled scenes: `python make_scenes.py` (needs python-pillow; drawing tools are in `paint.py`)
-- Tests: `python -m unittest`
+[Watch the full video](docs/showcase.mp4)
 
-## Your own scene
+- **18 animated scenes:** a cyberpunk street, the COSMIC desktop in orbit, a black hole, an Arch Linux ice
+  mountain, a Pop!_OS launch day, a quiet lake, and 12 scenes for games.
+- **Follows your games, if you like:** shows the scene of the last Steam game you played.
+- **Lives with the world outside:** day and night, seasons, moon phase and the weather of your city.
+- **Clock, weather and system load,** each part with its own switch: processor and every core, graphics
+  card, memory, swap, disk, network, temperatures, uptime.
+- **Easy on the computer:** drawn by the graphics card. It rests while windows cover it, while a game
+  runs, and in the power saver profile.
+- **Make your own,** or [let an AI draw one for you](docs/AI_PROMPT.md).
 
-Save ASCII art as `scenes/<steam appid>.txt`, up to 320 columns by 88 rows. That is enough;
-it sits at the bottom of the screen. For motion and colour, split it into layers:
+## Install
 
-    title: My scene
-    game: Name shown in the settings app
-    plants: 0.9                     seasonal plants from 90% of the height down
-    particles: smoke@228,60         also: bubbles plankton embers spores dust meteor
-    colors: a=#ff8800 b=#33aa55
-    --- sky                         sun, moon and clouds are drawn here
-    --- layer static r=50 c=0       r, c = top left corner
-    (art)
-    --- keys
-    (same shape, one colour letter per character; with twice as many lines,
-    they colour the upper and lower half of each character)
-    --- layer sway r=40 c=20 amp=1.6 foliage=leaf
-    ...
+You need Rust 1.88 or newer, a C compiler, `pkg-config`, the development files of cairo, wayland and
+libxkbcommon, and a graphics card with Vulkan. A Nerd Font such as JetBrainsMono looks best.
 
-Kinds: `static`, `sway`, `bob`, `fly`, `scroll`, `flow`, `fall`, `shimmer`, `flicker`, `blink`.
-Layer options: `glow` (light given off), `fill` (0 to 1, how solid), `mirror=1` (water).
-Header options: `sky: off`, `season: off`, `birds: off`, `moons: own`, `back: #top #middle #horizon`.
+- Arch Linux: `sudo pacman -S --needed rust base-devel cairo wayland libxkbcommon ttf-jetbrains-mono-nerd`
+- Pop!_OS, Ubuntu: `sudo apt install build-essential pkg-config libcairo2-dev libwayland-dev libxkbcommon-dev`, and Rust from
+  [rustup.rs](https://rustup.rs) if the packaged one is too old
+
+Then, in this folder:
+
+```bash
+./install.sh
+```
+
+It installs for your user only, needs no root, and starts the wallpaper now and at every login.
+`./install.sh --remove` takes it off again.
+
+It works on any desktop with `wlr-layer-shell`, but is made for and tested on COSMIC.
+
+## Settings
+
+Open **ASCII Wallpaper** from the launcher.
+
+| Page | What is there |
+|---|---|
+| Scene | On/off, "Follow my games", choice of scene, folder for your own scenes |
+| Clock and panels | Clock, seconds, date, panels, position, space for the dock |
+| Metrics | A switch for every row of the system panel |
+| Weather | Your city, and what the weather panel shows |
+| Effects | Day and night, weather, seasons, particles, glow, darker corners |
+| Motion and power | Animation, frames per second for each power profile |
+
+The same settings are in `~/.config/cosmic-ext-ascii-wallpaper/config.toml`; see
+[config.example.toml](config.example.toml).
+
+**Privacy:** the only thing sent out is the name of your city and its coordinates, to
+[open-meteo.com](https://open-meteo.com), and only if you enter a city.
+
+## Your own wallpapers
+
+A scene is a text file: ASCII art, colours, and a word that says how each layer moves. Put it in
+`~/.local/share/cosmic-ext-ascii-wallpaper/scenes/` and pick it in the settings app.
+
+- [docs/AI_PROMPT.md](docs/AI_PROMPT.md): a prompt for Claude Code or another AI agent. Write "Make a
+  live wallpaper of my favourite game" and let it work.
+- [docs/SCENES.md](docs/SCENES.md): the file format, all kinds of movement, and how to check a file.
+
+## Command line
+
+```bash
+cosmic-ext-ascii-wallpaper --list
+cosmic-ext-ascii-wallpaper --check my-scene.txt
+cosmic-ext-ascii-wallpaper --preview out.png --scene cosmos --hour 22
+cosmic-ext-ascii-wallpaper --preview out.mp4 --scene arch --seconds 10
+```
+
+## For developers
+
+| Folder | Contents |
+|---|---|
+| `wallpaper/` | The wallpaper: scene logic, sources, shaders, windows |
+| `settings/` | The settings app (libcosmic) |
+| `common/` | Settings file and scene search, used by both |
+| `scenes/` | Bundled scenes; made by `python art/make_scenes.py` (needs numpy and pillow) |
+
+`cargo test` runs all tests. To work on scenes without installing, set
+`ASCII_WALLPAPER_SCENES=$PWD/scenes`.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Game names belong to their owners; the scenes are original art.
+MIT, see [LICENSE](LICENSE). The scenes are original art. Names and logos of games, COSMIC, Pop!_OS and
+Arch Linux belong to their owners; this project is not connected with them.

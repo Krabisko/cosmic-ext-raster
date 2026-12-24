@@ -422,8 +422,11 @@ impl Application for App {
                 });
             }
             Message::Scene(i) => {
-                self.config.scene = self.scenes[i].0.clone();
-                return self.changed();
+                // The list may have become shorter in the meantime.
+                if let Some((id, _)) = self.scenes.get(i) {
+                    self.config.scene = id.clone();
+                    return self.changed();
+                }
             }
             Message::Clock(i) => {
                 self.config.clock_in_corner = i == 1;

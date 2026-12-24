@@ -209,7 +209,7 @@ pub fn parse(text: &str) -> SceneFile {
                 },
             }
         }
-        let place = |key: &str, usual: i32| numbers.get(key).map_or(usual, |v| *v as i32);
+        let place = |key: &str, usual: i32| numbers.get(key).map_or(usual, |v| v.clamp(-9999.0, 9999.0) as i32);
         let (r0, c0) = (place("r", SCENE_ROWS as i32 - h), place("c", (COLS as i32 - w).div_euclid(2)));
         // Two key lines per art line colour the upper and lower half of each character.
         let double = keys.len() >= 2 * art.len();
@@ -321,7 +321,7 @@ pub fn check(text: &str) -> Vec<(usize, String)> {
                     continue;
                 }
                 let (h, w) = (block.rows.len(), block.rows.iter().map(|l| l.chars().count()).max().unwrap_or(0));
-                let (r, c) = (place.get("r").map_or(SCENE_ROWS as i32 - h as i32, |v| *v as i32), place.get("c").copied().unwrap_or(0.0) as i32);
+                let (r, c) = (place.get("r").map_or(SCENE_ROWS as i32 - h as i32, |v| v.clamp(-9999.0, 9999.0) as i32), place.get("c").map_or(0, |v| v.clamp(-9999.0, 9999.0) as i32));
                 let own_place = block.words.iter().any(|w| matches!(*w, "fly" | "drop"));
                 if !own_place && (r < 0 || r + h as i32 > SCENE_ROWS as i32) {
                     out.push((at, format!("the art covers rows {r} to {}, but there are rows 0 to {}", r + h as i32 - 1, SCENE_ROWS - 1)));
