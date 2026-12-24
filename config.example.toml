@@ -1,0 +1,24 @@
+# Copy to ~/.config/cosmic-ext-ascii-wallpaper/config.toml. Changes apply within a few seconds.
+
+# City for weather, sunrise and sunset. Sent to open-meteo.com. Empty = no weather lookups.
+city = ""
+
+# "auto" = the last game played, or a file name from scenes/ such as "275850" or "default".
+scene = "auto"
+
+# "center" or "bottom-right"
+clock = "center"
+
+# Space kept free for the dock, in pixels.
+bottom_margin = 80
+
+font = "JetBrainsMono NFM"
+
+# Motion follows the power profile chosen in the desktop settings.
+# In "power-saver" the picture stands still; clock and stats keep updating.
+animate = true
+fps_performance = 30
+fps_balanced = 15
+
+# false = the picture also stands still while a game runs.
+animate_while_gaming = false

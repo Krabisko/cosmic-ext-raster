@@ -1,0 +1,814 @@
+title: Little farm
+game: Stardew Valley
+plants: 0.94
+particles: smoke@283,43
+colors: !=#f2edee "=#eee1ca #=#e2b99b $=#fcde65 %=#8af97f &=#98e858 '=#cccbcc (=#c0d153 )=#7df174 *=#8edd55 +=#8bd553 ,=#83d552 .=#88d051 /=#86cb50 0=#82cf4f 1=#7ecc4f 2=#f5b6e7 3=#b7b6bb 4=#9eca73 5=#9cad4e 6=#82cb4b 7=#82c74f 8=#81c34d 9=#80be4b :=#7bc650 ;=#7cc24d <=#7cc84b >=#7cbd4b ?=#7cc249 @=#7bb849 A=#71e36b B=#70ca54 C=#6abf7a D=#76c44c E=#77bf4d F=#77bf48 G=#72c04d H=#65cd62 I=#71bc4d J=#75ba4b K=#78b849 L=#76ba46 M=#71ba47 N=#6ab84e O=#5dba57 P=#60bc4b Q=#5cbe61 R=#70b74b S=#73b549 T=#77b448 U=#74b147 V=#72b544 W=#71ae45 X=#6db548 Y=#6fb248 Z=#6bb049 [=#6cb043 \=#65b34c ]=#65b049 ^=#56b25c _=#edad69 `=#e099c6 a=#dfa162 b=#f59c3a c=#c4a758 d=#d0985f e=#a4a2a7 f=#c283ad g=#79c6e6 h=#83acbb i=#6d9c8e j=#8a9d4a k=#7ca1af l=#7699a6 m=#7294a1 n=#8ba27d o=#63ac48 p=#67ac47 q=#6cac46 r=#6faa44 s=#6da06b t=#65a745 u=#6aa744 v=#6da543 w=#6aab41 x=#67a740 y=#68a241 z=#64a240 {=#649c3f |=#5fab49 }=#60a746 ~=#52a958 À=#56ad51 Á=#5ca546 Â=#61a344 Ã=#52a24c Ä=#4ea054 Å=#4b9950 Æ=#4c9747 Ç=#48934d È=#5da043 É=#59a044 Ê=#569c43 Ë=#61a140 Ì=#5f9d40 Í=#5c9c41 Î=#599b42 Ï=#5f993d Ð=#5a9840 Ñ=#559941 Ò=#5b953c Ó=#56953f Ô=#539540 Õ=#52923e Ö=#da887a ×=#c3905c Ø=#ae7597 Ù=#d68c52 Ú=#c3894c Û=#ba8754 Ü=#be844a Ý=#b97f47 Þ=#cf6c5b ß=#c4774d à=#b18050 á=#ab7a4f â=#b27844 ã=#af7643 ä=#929093 å=#94776a æ=#ab7343 ç=#8c7746 è=#6f919c é=#6c8c98 ê=#7e7d81 ë=#a27549 ì=#a76f3f í=#a56e40 î=#a56d3e ï=#b06d46 ð=#a16b3e ñ=#9c6c46 ò=#92617f ó=#698893 ô=#6699bd õ=#66848e ö=#5a8564 ÷=#468e4b ø=#438948 ù=#418445 ú=#58903b û=#508f3e ü=#528c3b ý=#518738 þ=#478c42 ÿ=#4d893b Ā=#4a8339 ā=#617e86 Ă=#576991 ă=#5a757c Ą=#6d6c6e ą=#447db2 Ć=#3e6c9d ć=#3f7f43 Ĉ=#497a58 ĉ=#447d38 Ċ=#3c7940 ċ=#3b753d Č=#38703b č=#366b38 Ď=#c957d6 ď=#eb5243 Đ=#da4f3d đ=#cf4b3b Ē=#b7594a ē=#c64839 Ĕ=#b94739 ĕ=#c04336 Ė=#b54134 ė=#ba3c33 Ę=#b53931 ę=#ae4033 Ě=#a53e31 ě=#af372f Ĝ=#a06255 ĝ=#9f6a3d Ğ=#9e683b ğ=#9a653c Ġ=#9c663a ġ=#81695d Ģ=#966138 ģ=#946038 Ĥ=#8b6341 ĥ=#735c53 Ħ=#8c5a37 ħ=#8c564b Ĩ=#7b526a ĩ=#775438 Ī=#734731 ī=#604153 Ĭ=#97382e ĭ=#50686e Į=#52675b į=#525550 İ=#336435 ı=#63693c Ĳ=#326185 ĳ=#3d5c4d Ĵ=#315e32 ĵ=#454a45 Ķ=#2d5830 ķ=#2f582c ĸ=#2b522c Ĺ=#264862 ĺ=#284d2a Ļ=#274927 ļ=#4b3442 Ľ=#593e2c ľ=#244425 Ŀ=#234024 ŀ=#223d21 Ł=#203a20 ł=#1e371f Ń=#1d341d ń=#402c2b Ņ=#2a1715 ņ=#1b301b Ň=#192d1a ň=#182a19 ŉ=#172617
+--- layer static r=43 c=0
+                                                                                                                                                                                                                                                                                      .__.__.__._                               
+                                                                                                                                                                                                                                                                                      \aaaXXXXaX/                               
+                                                                                                                                                                                                                                                                                       |OZoaXa|                                 
+                                            .                             .__=__._                                                                                                                                                                                                     |OOZaaX|                                 
+                                       _._uxxxz__                       _=oeaXnxv=:_                                                                                                                                                                                                   |#OZZoe|                                 
+                                   _.eXeeXnnnxuux=x._                  /eeeaXnuzc=:'.                                                                          .__.__.                                                                                   .__.__.__.__.__.__.__.__.__.__\=eaaoZa_ __.__.__.__.__.==============un
+__.__===.__.__.__.__           _.XaaXXXXzxuunnnXaavzzxX_._             |XXXnuxzc\;'''                                                                     _.===OOZoaXnnnnnXX=======X========================__.__.__.__.__x///==========X============XXXuzxxuunnnXnnuuxxzzuvccxnnnnnnxxxzxzxznXX=eooZZZooeeeeaaaaaeeooooeaaaaXnn
+nnaeeeaaXXXaaeeeeeee=====aXn.=Xnuuuxxuunnnnnnnnnnnxxxxxzzzzu_.         |Q00==\\\=\\\|                                                              _._====oZZOOOOZeannnnnnnXaaeaaXXXXaeeoZZOOOOOOOZZZZZZZOOOZoeaaXXnnuxxzzxuaoZOOZooeaXXXXaeoZZoeaaXXXXuuxxxuxxuunuuxuzzzzvc=\cxnunXXxuuxxzzvvznaaeeeoooooeeeeeeeeeoZZZoeaaXaXnn
+xuXaaaaaaaaeeeeeeaaaXXaaanxnnXnnuuuuuuuxxxxxxxxxxuuuuuuxxxxuxx_        |#%%88%#OOoe||                                                        .__===ZoeaaeooZOOOOZoeXnnuunnnXaaeeeaaaaeeooZZZZZZZZZZZZZZZZZZZooeeaaXXnuuxzzxuaoZOOZoeaaXXXaaeoooeaaXXXuaaauuuuzxxzuuuunnnvc///\\cvuuXaaXaaaxzzzcznXXXaeeoooeeeeeeoooZZZZoeaaXaXuu
+zzXaaaaeeeooooeeaXnnnnXaXxxnnnuuuuuuuuu||Q\ee/Q||uuuuuuuuuuxzxux_      |&8888#%0Oooa|                                               __._n====ZOOQOOoeaaaeoZOOOOZoeaXnnuunnnXaaeeeeeeeooooooooooZZZZZZZZZZooooeeeeaaXnuuxzzxuXeZOZoeaaaaaaaaeeeaaaXXXxxxzvvvuXXXunnuuuuuzc//0000\\czxxvzzvvvvcvvvxnunnaeoooeeaaeoZZZOZZZoeaXXXnxx
+zznaaeeooZZZooeaXnuuuuuXXxxxxxxxxxxxxxx||QQeeQQ||xxxxxxxxxxxxzuxux_.__.|%8888&%|oaXu|                                     __.__=====anuunXeZOOQQQOZoeaaaeoZOZZZoeeaXnnuunnnXaeeoooooooooo=aeeeeoZZZZZZZZooeeeeeeeeaXnuxzzzzuXeoZooeaaaaaaaaaaaXXXXnuuxxzzvvzxxuxxxxxzzvc||ZZZZZZ|\cvzvznuuzvvvxuuunuuXeoooeaaaeoZOOOZZoeeaXXXnzz
+zzXaeeooZZZZoeaXnuxzxxzzunxxxxxxxxxxxxx||8//\\8||xxxxxxxxxxxxxxzxzznnu||&8&888||oeXu|/==__.__.__.__.          _.__.=====aaeeooooooeeannnXaoZOQQQQOZoeaaaeooZZooeeaaXnnnnnnXXaeeooZZZZo//|'++\=v\\==eZZZooeeeeeeeeeaXnuxzzzzuXae///\XnXaaaaaaXXXXXuuunuuuxzxzzvzxzxxzvc//u|Q|x|Q|=/\ccvznnnzzzzuuuunnxnaeeeeaaeoZOOOOZooeaaXXanzz
+\|XeeoooZZooeeaXnxvuanxxxxzzzzzzzzzzzzzc===zz===czzzzzzzzzzzzzxnXxuuxx||0#%%%OQZoaan||OOZoaXuzzuX||'||n||;//ui\XXXXXXaaX/xueoooooeeaXxznX\\OOQQQQOZoeaaaaeeeeeeaanuxnunXXXXXaeeooZZ///'|/nX||:|v/;|\==\\\eeaaeeeeaXnuzzzzzxunx/+=+|nxcz\\aaXnnnnxuuuXaannnnxxxxunnuvc//|x|Q|x|Q|=|Q\\cxuxxxxxuuuzuuzxxXaaaXnxxX=\=OZ//xuunXnaXzz
+||uu//i\na==eaauzxnXnXXxzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzxuunnn||#&&%%QQZoaanu\==oeazvnX|/=cc+c/://uu/~=i\nnuun//'|n//\\ooean/=~cz,\\=\\Q//xz/~|ux\Xnzczx==zzi=zzXXXXaaeooZ//'//nn//''/z+=zx//'+;~~|\aaeeenxxuucczcxxcvvu|~|u|~=~||unuzzzzzcvvvnnnnXXXvzzvzcc//Q|x|||X|8|||QQ\\cvzzuXXXxuuzvvvzuuzc+czx//=\\anunn/|;~\zun
+czvc+=zvz//=\\uxuuzxunuxxzxxzzzzzzzxxxxuuxzzzzzxxxxxuuuxxxzzzzuuxuunuu||888&%#0OOoa||/=\\XXzvun||'~=i~:/uuz=+++~,||xn//'/|n||,\\Xxn||~+|uxz//=\\vvccivz/:||xivi~/uvvuu/+\zzxz/~i==/'/nnn||'||uzzz|:''/vcvzx\\aeauvzxu|'~+;,=+|uuivu/|;+|X//=|nnnxxxxuunuxzxxxvzxzc//OOO|\Xe/xee//|OOO\\cczzxxxzzuuuxuunuuizx/,;',/vxnn||:ci=~iz|
+ivv=+i===,':i=zxc=cv|anuuxnuxuuxnnunnxuuzzzvvvczzvxxzuuxxxzxxzxxzxzzzx||#8&&&%#0Ooe||+:';==:ivx||//xx=+|ux=+z|,+vcxu||;/n/cc'';,=ivc+czuu||'',/vzvvzvc/'|/nvii+|uuuvvx|'/|uxccvxc~//nxxzicvc=iz|:=icizc~|x|'\oXuxuu/=~';'::,|xzuxu/|':=+i~+|\XnnxxuunXXuxzzzxzzzc//ZZZZZZZZZZZZZZZZZZZZ|cczxzxxxunuxnunuuxv=,,:'/|nuxzci/n|++/x\
+=vc:/z+iciv=+/zzzc=c\anuuxnuxuuxnnunnxuuzzzvvvczzvxxzuuxxxzxxzxxzxzz=|||0&888&&#0oo||\///nxcxnncznuzx=+iczv|';ivnuxnxvX|/,i=ic:|xi+//Xa/=~;+i/unn||;+;:'|nxxzcx/~=v+c=~/unxzuxuvvxXxxnuxzcizc/a\v|,'i=~iiv|\|\uzxz+;~''~//xu|+|uux/'||v+|XX|;vz\/OOOOOOOOOOOOe\\//ooooooeeaeeeeaaaaaaaaaXz/eeeaeaaaaanXX/+ccc:'|xxcvc+|uuccc//Xn
+|=c/uuvzv=~|/a|/,/c:||XXnXXzxxzxzu=uu==u==========\==vv=zcvczxxvzzi=+|||0##888||oanxc//auxzivc/,:==vi:'||u|:/uvxXxnnnX//':vi~,/i=//o///'|nzczxuzvv=zx\;//zvnn||,|ucv~|/X|:;|x|;'|nuz|''\|nuXnXX/|,/zxn\i|e|\cvX|ixxi=+//XXxv=czcz|''':|xnX|/|||||OOZoooQQQQQOQ#00000eooooooooooeeoOOOZZZeeeeeeaaaaeee|/:''\vi;;+=ci~;|zxzxn/oa||
+|/oo/zXzcc=|e||;|/e\znXXnaazxxz|/==%%%%%%%====%%%%%###=\|cvvzxxvzzixnx||0##88&%|ZanxvnaXvu|''ii=zv;ivzizunc/Xuvzv=|aX//',/|zz/aanao//'//x/'||Xxvxnnzc///oanZZX|~x/i~//nxxuviccv/nnuc=v~/|nzaa//,|/XvXauXuuznunau|/:c/XnaXzzXnzvv++=//a\z|o|||v~/|QQ|x/Q|x|QQ|x|ZZZZZeeeeeeeOOOOOOOOOOOO|x/Q\x/Q\|vXXX|ixn|'~ii/uuzv|,||/onXeanee
+o|//;ivzn|+|eX|i||eaanXXnaazxxz||&||=====||88||/====|||||cvvzxxvzzic=,||Q%&&&%%#||XuzuX/|+~||nxv=|/e|iici=/uz|:;cv\X/|'|vuuuXooo///|:/e|/'|xzzicnxi|/oe|v||Z//|x|';//X//=c'||Xuux/=+zvi/uxzx=~i+|uxXa/cizxnXn//=='/|X/cznnXXXuxzi/|ZZaXee/|~/|/eQQQ|||8|X|88|x|ZZZooeeee/xxnnnnn\|QQQOOa||8|X|88||XXXa|ccv=/XXXanx|;/||ZZ||||Zo/
+|/|;/a|=;,/|e//vzn=unnXXnaazxxz|8/\\\vvv//=%|=8\\vv//8Q||cvvzxxvzzivv=||#&%&%#0OOeXu|/,||X|~~'||/o/uX|~//e||c=/n|'~c/':~c+||nX///'|/aa||;i=i|nXuzc/|ZZ/x/oZ||/|uc/XX//|';|/n///':;;=+|aXxxzzXXzi=||e/vana///''',||ucxc/X|+~;;:||aoXaZ/cv+i=//o/\|00|x|Q|x|QQ|u|00000eoo||ccccccc||\QQQQ|x|Q|x|QQ|z|e||~||ee/vz|,~cxv/|eZeXnoZ/|/
+||=|e/|///ee//==c/'||nXXnaazxxz|8|\\|\v/|/=|||\8\\////|8|cvvzxxvzzi='|||&8&8&%#OOoa||:|Xa/,;iivn//:=~//e//civx|/'|xc+zv|'||Xxo||~//o//czuvxnn//'\|/Z//~||//zxnuzvu//'|/vvun/~~;/u|;|z=xxX|/|n/=ivx/|;|aX|/'||X\|:|nunXXxzc/a|v|a|~|o|=/a|||e|cc||00|||8|X|8||z|oeeeeeee||cccccccc|aaaaau||8|X|8/|vaaX|:|u||||enaa|=||//|o//~~++=
+|||=/'|/ea//:|/x|'/eXnXXnaazxxz|8||\\8=///||||v\|=/|/v|8|cvvzxxvzz|;'|||Q%&&&00QZeeXxn/++,'|u'|n///nae///||Xcc:|x==zu||''|\xxX/v=|o//c/'+~++::,:||e//i||//;~|ux/:+;;/Xuzi=/'':|u||,|zi|X//||X|==~~\|Xuzu||'|vx|:iccvcunxunX//'i:|/oeeee|\/|ou/\/|00|ueeeueeeX/|OOOZZZZZ||ccccccc/|ooooo\x\e/x\a=nzXXXzczXXx/ee/|';~=/=|X//:icvnn
+||\==//nc=i==/n\\/a|=|XXnaazxxz|8||v||8||v||||vv||||v||8|cvvzxxvzz|\=/||0%&&&00QOoe||\'===/\|=/c//e\cv|,//uzic\\'//\\\====,+cv+//\|'===========//vn|\//n|'//na|\=//=\vi;;====//zz\=';~+''//=v=\\==//ccu\\\=//\\===//X||//\|'==////OOOeee/OOOOOOOQ0QQQQOQQQOOOOOOOOOOZOO||ccccc||ZXOZZZZZooooooaaXXXX||'/Xzxvvci=====\=/zi==//n||
+Q=====ZZZOOQ##00=0QO\nXXnaazxxz|8||v/\=/\\||||v/|==|\||8|cvvzxxvzzi//=/#&8&8&%#00Ooa|/=Q==OZo==Q=QQQOZ==oZZOOO====00====\====/==QQ==============QQQO==OZ==ooZZZ===#QOZo======ZZZ=====/=====#=#========ZZZ===QQ====\\eo==QO=====QQOOOOZZZOZooZOOOZOOOZZZZZZZZZeZZooooooo||ccccccc\|OOOOOOaeeeeeeeeaaaa/=OOOOQ0===%%\===ZZZZOOOZo=
+0000QQOZZoeoZZOOoooZenXXnaazxxz|8|v/8/v\|\/|||////\\\\|8|cvvzxxvzz||##0Q0##%#0QOZeau|OooZZoaeZOOOQQOZZoeeeaeoZOZZoooO0#%0QOQQQ#%#0Q00000QQQOZZOOZZZoZZZZZZZoeaXeOQOOZoZO#%#OoeZO0#0QOZZZOQ0000#0Q000QQOoeeoZZOOQ000QQQOQQQQOZZZZoZOOOOOOZeeeOOOOQQQQQQOQQQQQQQQOOOOOQ00||cccccccc|eeeeeeeeeaaaaZZZZoooeaaeeZZQQQOZOOOQOZZoooZOZZ
+00QOQOOZooZZOOZZooZO|nXXnaazxxz|8\/8/vvv\\\#|=8//vv\\&Z||cvvzxxvzzi|\0QQQ#%%%QQOoaXunoZZZZZeoOQQQ000QOZZoZOQQOoooZOOQQ0Q0000QQOOOZOOOQQQOOOQ0#0QZoooeeoZZZZZZooooZZZZZZO00#QZeeZQ00QOOOZZZZZZoZQ00Q000QZeaeeeaaeooZZOQ0QQQ0#00OZooeeeOOOOOOOZeee|00000Q0000QQZZZooooooo/|zzzzzzzzneeaaaaXaaXXXXaaaaaaeoeoZOOOZZoooooeeoOOQ000QQQ
+oZZZoooZOZZOQ00QQOQQ|nXXnaazxxz||&||vvvvv||88|||vvvv|||||=vvzxxvzz/|oooQ#%#8&%#ZoeXxueoQQQQQQOOQQOO0QZooZQ#&#OoZZOQQQQQOQOOOoeooeeeoOQ000000##0QZooZOQ0OZoeZQ0QOOZoeaaeoOQQOooZZOQQQOQQOZZZQ00OOOOOZZZooooeooeoZOZZoooooZOQ0#0QZoZooZQQQ0QOZoooZQ0QQQQQQQQQQQZZZennnnnnnnnnnnnnnnnnnnnnnneeeeeeeeeaaaZZooZoeoZoZOQOOoooOQ0000QQQ
+ZOZoeoZZZO0QOOQQOO0QOOZZOZZO000QOO0OZZOOQ000QQQQOQOoeoQQQQOZooooeeeooooOOOZZZoooeoooooeooZOOOZoeeeZOZoaeoZQQOoeeeeaaaaaeoZOQQQZoooeeZOQQ0##0OoooZZOQ0000OZOOOZZZZZOZeeoZOQQOZeeeooooZZOZoeoZOOZeaaeZOZeaaaeZOZoooeaaeooaaeoZZZZOOOZOQQ0QQOOOO00QOZoeeooZOQQZZOOQ|\uuuuuuuuuuuuxxxxuuuuux||OQQQQ0QQOOZoooZOOZOOQQZooooooZZQOOOOOZ
+ooooZOOOoeeoZOZZoZOZZoZZoeeoeoZOQ0QZeeoZOOZoaeooooZeaeoeeeeeeaaaaeoooZQ00OoaaaaaeoO0##0OOZoaaeeeeZQ0OeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeQQQOOZZoeaXXeoOQQQOOQ00QOZoooZZOQOOO00OZZZoooZZOQ00QOZooZooeaaeeaeoZOQ0\eaaeOQQZeeeeeaaaeZZOOOOQQQQQQQOOOOZeaeoZQQ0
+eeooeoZOQQOZZooaXXaoooOQ0QQZooooZOOOQQOZZOOZeaaXaeooooeeaaaeoeeeeaaaoZZOOOZoaaXXaaeZOOOQQoeXaeoZZZZZooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooZZooZOZZZOQOZoeeeoZoZOOZZOZeeeeeoOQOoeeeeoZZoooOOOZeeeooZZoeeoZOOOOQOOZZZeoooZZOOOZoeaaaaaeoooOZZZooZZoeeooZQQZooe
+OOOZoooZZZOoaXXXXaeooZOOQOoeeaeoOOQOOZZoooeoZooZOQOOZZZZoZZZoeeooeaaaeoooZOOOZZZOZooooZZZZooooZOOoeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeoZooeaaZOZoooaaaeeeoooeeaaeoZoeeeaaaeeoeoZoeoZOOOoeXnXaeeaeeoOQQQOoeoZOQOeeeoOQQOoeeaaeoZOOOZoaeoZOOZoeoOQ0OoaXX
+OOOoeeeoZOOoaXaXaeoZZOOOZZoannXeZOZoooooZooeeaeoOQOoeeoooZoeeeooooooZZZZZooZOOO0QOoeaaeoZZZZZooZoaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeaXnaeoZZZoeaXXaeooooZZooeeeeeeeoOOOOOZooooZoooeeeeaXeeaeeeeoooeeoZOOOZeXaeoZZZZoooooZZOZeaaeeoOQOZoooZOQOoeea
+oZOZZoeoZOZoeeoZoeeoZOOZeeeaaaaoZOOoeaeZOOZooeeZOOZoeaaaeeaeoooooOOZZOOOOOZooZOOOOZoeeeooooZZOoeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeoeeoooeeaXXaeZOOOOOOoaXXaeeeeeoZZZeaXXXaooooeeeeeooeeoeaaaaeeoooooZZoeaaaaaeoeooZZooeaaeeooZOOoooZZZZZoooo
+eeoZZZZZooZZZZZOOOOQOOZoeeeeeeeoooooooZZZZZOOOZZooeeeaXnXaeeoZOZZOZeaeeeooeaaeZOOOOOZooooeoooannnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnneZZooZZZoeaeoZOOOOZooennnXXnXXnXaooeXnnXaZZZeXXXaeoooeeaXaaeZOOoaXaeoooeeaaeeooeaaXaeeaaaeeooZZoZZZZooeaaXa
+nXXaXXaXXXaaaeeoZZOOOOOoeeeeeeeaXaaaaeooZZZooZZZooeaXXXXXnuunaooooeaXXXeeeaXaooZooeaaeoeoooeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeooeaaaaeeoZZoeeaXXXXaaeeeeeoZZooeaaXnXaaXXXaaeeoZoaXXaoZOoeaaaaXaaeoeooZZZooeeaXnnnnXaeoOZZZoooaaaXXn
+nnXXnnnXaeoooeeooZZOOOZoaaeeaeeoOOZZZeeeooooooooooeannnunnunXaeoooeeooZOOoeaaoZZZeaXXXeZoannnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnXeeeeaXnuunXaXXXXaaeeeeooZZoooeaeeooZZZZoooooeXnnnuunnXeeoZOZoeeaXnnXXXnnnaeeeoooeeeeeeoZZZZZZZoeeaeZOOO
+nXXXXaoennaaeeaaaaaeeeeeaaoeeeeeoooeeeeeeeoeeoooooeeeeeXXXXnnXaeeeaXnXaeoooeeeoZZoeaXaeoaXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXaeeXXaXXaeaXnuuXaeeZOOZZeaXXXeeooeeeaaaXaaaaaXXXXaaaaaaeaaaooeeeaXuunXXaaaXXXaaeooeeaaeeooooZZZZoooooo
+aeeeXXaaaaaaeeeanuunXXXeoZoXnuuuXXaeaaXaeeeeaeooeeeaaeaXnuuunnXXXXnnnuunnXaeeeeoooeeaXnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnXeooooeaaaXnXXaeZOOOOZZoeeaXXaaoZZeaXXnXaeoZZeXXXaaeoZZZeaXXXXaaaaaaeeoeaeoeaaXnnnXnnaeeaaeeeoZZooooo
+nXXXnnnXeeoooooeeaaXnunXeeeaXXnnuuunXXXaaeoeaaeeeaXXXXaaaaaaaaaXXXaeaXXaeeeaaaaXnnnnXuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuXeeeeXnuunXaaeeoeaaaXXaXXXXaaaaaaaaaaaaeoZZeXunXeZZoeXnnXaeeeoZeannaeeooZZoaXnuuunnXaXXXXaaaaeeaXnn
+uuunXaaaXXaeeeaaXaXXXnnXXaaaeeXnnunnXaaaaaeaeeeaaeeaaXaeoeaXXaaaaaeeaaaXXaaaaaXnnuuuuXaaaXXXXXnnnnXXaaaaXnnnnXXXXXnnnnunnXXXnunnuuuuuuunnXXXnnnunnnXXaaaXnnXXaXXXaXaaaaXXnnnnXXXaaXnnnnnnnnnXXXaXXXXnnaaaaXnnnnXXXnnnnnXXaaXXnuunXnuuuunXXnnnXaeaXnunXaeeannXaoZoeaXaaXXXXXXaeooanuxnaeooooeXXXaeeooZoeeaaXnuunXXXaeaaaaaaaannnn
+uuunXeooXXaaeaaaXnnnnnnXXXeooeaXXnnnXaaaXXXaaeeeaeaaaaaaaXXnnXaaaaeeaeannXaXXaaXnnuunXaeeeeeaXXXaeaaaaaaaXnXXaaeaaXXnuunnaaaXnXaXXXaaannnnuunXXXXXaaaeeaXXaXXXaaeeoeaXXaaaXXXnXXaXXuxxxuuunaaaXXXXnXXXXaaaaXnnXeoeaaaaaeooeaXnnXXXXXnuuunnXaaaaaaXXXaaaaaXnnXaeooanuunnnnXXnXeaaXnnnnXaaXannXaaeeaaaaXXaeooeXunnXaaeaaaaaXXXaaaX
+nuunaeaeooaaXXXXnXXXXXnnnXXaeaXXXXnnnXXnnXeaaeeeaaaaaaXXXXXXXaXnnXXXnXXnuXaeooeXnnnnnnnnnuxxuXXnnnnuxuuuunXaaXnnnnXXXnnnnXaXXaaeooZoeaXXnnuuunXaaeeXnuuXXXXnnnnXXXaXnnaaeeeXnnuuxxxxuunnnXaaXXXnXnXnnnnnuuunXaaXXXaeeeoeooanunXXXaeeaXuxxuaeeaXuuuXaannnnnaoooooaXnnnXXXXXXaaXXaaaXXaaaaXXXXXaaeaaXnnXXXaeeaaXnXaaeanuxxxunnnnXa
+aeeeaaaaeoeXuxuunXaaeeaXnnnXXXnnnuunXXXXXXXaaeeeaXnuxuuXaaaaaaeaXXXnuuunnunXaaaXXaaaXnnuuuuuuxxzxxuXnnuuuXaaXnuxxunXaXXXXeeeeaXXaeeanuuunXaaaXXaaaeaXnuxzxunXXnuxxuXXXXXaaaaeeaXXnnunnnXXaaXnnnXaaeaaaXnxunnXXXXnuxuunXaeaXnunnXaeeeeeXnunXaaeaXnXXXnuunnnnaaaXXXaaaaXXXXaeoaXXXXXXnuuunnXaaaaXXXXXXXXXXnnnXnnXaaaXXXnuxxuunnnnX
+eaaaaaXnnnnnuunXXXnuuxxxxxuXaeeannXaaaXaaeeaaeeXnuuxxxnXaeeooeXnxzzzxxunnnuxxxxxxunXaXnuxuunnuuxuunXaaaaXuxuuuXXXnnnuxxunXaaaaXXXnuuuXXaaaeeeeaaeaeeannnnnXXeeaXXnnnXXXnnXnnnuxuXXXXXuxxxunXaanuxxunXnnuxxxxzxxxxnXaaXnnXXXaeaXnnXXXXXaeeaeoeaXnnunnXXaaaaeaanuxxxxuunnnXaeoeaXXaaeeanuunnnnnnnuxxzxuunXaaeeaaXXXannXaaaaaXXXnnu
+--- keys
+                                                                                                                                                                                                                                                                                                                                
+                                                                                                                                                                                                                                                                                      êêêêêêêêêêê                               
+                                                                                                                                                                                                                                                                                      êêêêêêêêêêê                               
+                                                                                                                                                                                                                                                                                      êääêêêêêêêê                               
+                                                                                                                                                                                                                                                                                       eeäêêĄêê                                 
+                                                                                                                                                                                                                                                                                       äeeeêêêê                                 
+                                                                             Ē                                                                                                                                                                                                         äeeeêêêê                                 
+                                            ĥ                             ÞÞÞĒĒĚĪĽ                                                                                                                                                                                                     eeääêêêê                                 
+                                          ġĥġġĥ                          ÞÞÞÞĒĒĒĬĪń                                                                                                                                                                                                    33eäääêä                                 
+                                       ġġġġĥĥĥĥĥĥ                       ÞÞÞÞÞĒĒęĬĪĽŅ                                                                                                                                                                                                   33eäääêä                                 
+                                     åååååġġġĥġġĥĥĥ                    ÞÞÞÞÞÞĒĒĚĬĪńŅ                                                                                                                                                                                                   äääääääê                 óóéèmmlmèéóóóāăă
+                                   åååååååġġġĥġġĥĥĥĥġ                  ÞÞÞÞÞĒĒĒĬĪĽńŅŅ                                                                          hkkmóāā                                                                                   ĔēēēĐďďĐďďďĐďďďęĔĔęĚęęĖđđđĔēēĔĒĒÞĜĒØeêê mlkkkkklmèéóóóóóóéèmllmèéóõõõăă
+     méó                         åååġġġġĥĥĥĒĒĜġåååīĥĥĥġ                ĒÞÞÞĒĒĒĚĬĪĽńŅŅ                                                                       kkhhhkmóāāāāāāāāõõõõõāāāāõóèlkkhhhhhhhkkkllkkhhh              ĭăõèkkhkklmèóõõõóéllkllèééóõõõĄęĖĖĔēđĐđĐĐđēđđđĚęĔęĬĬęĖēēēĔēĖęĖĖĖęęĔêêāóèllkkkllmèéééóóóóéèmlllèéóõõõāā
+āõémmèéõāāāõóéèmmlll           åååååååååħĒđđđđēĜååĥĥĥġååġġ             ĒĒĒĒĒĒĚĬĪĽńŅŅŅ                                                                     mlkkhhhkmóāāăāāāāāõóóóõõāāāõéèlkkhhhhhhhkkkkkkkhhhhkléóāāăăăĭĭĭĭĭăõmkhhkklèéóõāõóèlkklméóóõõõāĖĖĖĖēēēđĐĐēēēēĚęęęĐĚĬĬĖďďĐďďďęĔĔęĖĖĖĚĚĄāóèmlllllmmèèéééóóéémllllèéóõõõāā
+āāéèèèóõāāāõóéèmmmmmèééééóóõ ġġġġġġĥĥĥĜĒđđđđđđđđđĜĥĥĥĥĥĥĥĥĥĥ           Øeee3eeäêêĄĄįĵ                                                                 ééèmllkkhhhkmóāăăăăāāāõóééóõāāõóémlkkkhhhhhkkkkkkkkkhhklméõāāāăăĭĭĭĭĭăõmkhhklmèóõõāõóèlkklèéóõõāāĒĖĖĖĖēēēđĐĐēēēēĚęęęęĬĚĬĬđďĐďďďęĔĔęĖĖĖĚĚħāõéèmmlllmmèèèéééééèmlkklèéóõõõāā
+ăăóèèéóõõõõóéèèmèèèééóóóóóāĥġååġġġġĥĜēđđđđđđđđđđđđđĒġĥĥĥĥĥĥġġĥ         e333'''3eeäêêį                                                              klèééèmllkhhhhkmóāăăăăāāāõóééóõõõõóèmlkkkkhhhkkkkkkkkkkkkklméõõāāăăĭĭĭĭĭăõlkhhklméóõāāõómlllméóõõāāĜđđĖĖĖĔęęęĖēĔĔĖĕĖĖĚĚĬĬÚĒĬĚĕĕēĐĐēēđēēęĚĚĚĬĄõóééèmmmlmmèèéééèèmlkkklèéõõõõăā
+ăăõéééóóõõóéèèèèèéóóóõóóóõĥĥġġġġġġĒĔđđđđđđđđđđđđđđđđđĒħĥĥĥĥĥĥĥ         e333'''3eeäêêį                                                           hhkkméééèmlkkhhhklèõāăăăăăāāõééééóõõóéèmllkkkkkkkkkkkkkkkkkkllèéóõõāāăăĭĭĭĭăólkhhklèéóõõõõéèlllèéõõāāĄďďďēēēēĚĖĖęēēēĕđđđęĬĬĒaaĚĬęēēĐďďĐďďďĔĖĖĖĬĚõõõóéèmlllmèéééèmmlkkkklèéõõõõăă
+ĭĭāéééóóóééèèmèèéóõõõõõõóġĥåååġåĒēēēēēēĚĚĚĚĚĚĚĚĚĚēēēēēēĔħġġġĥġġ        33''''33eääêĄĮ                                                        lkhhhklméóéèmlkkhhkkléõāăăăăăāāõéèèééóóéèmllllllkkkkkkkkkkkkkkllmèéóóõāāăăĭĭĭĭăõmkhkkméóõõõõóéèmmèéóõõāāęďďďēēēēĚĖĖęēēēĕđđđĬĬĚdaaßĬĬĔēĐďďĐďďďĔĖĖĖĬĚħāāāõéèlllmèééèèllkkkkklèóõõõāăă
+ĭĭāóóóéééèèmmmèéóõāāāāāõĄĥĥååĜĔēēēēēēēēĽçççĤĤçççĽēēēēēēēēĔĜġĥġġĥ       ''!!!!333eääêĄ                                                   āõóèlkkhhhklèéóóèlkkkhkklméõāăăăăăāāõéèèèèéèèmmllllllllkkkkkkkkkklllmmèèéóõõāăăĭĭĭĭăõmkkklméóõõõóóééèèéóõõõāħęęĚĬĬĬĔĐĐĐēđđĕĔĔĔēēĬĬßaaaaĒĬĬęęęĚęęĬĬĬĬĬĬĬĬĔġăāāóèlllméééèmlkkkkkklèóõõõāĭĭ
+ĭĭāóóééèmmlllmèéõāăăăāāõåĥĥĥĥēēēēēēēēēēĽ$$$cc$$$Ľēēēēēēēēēēħĥĥġġġ      ''!!!!333eääêĄ                                               õāăăāõémkkhhhhklèóóóèlkkkkkklèóāāăăăăăāāõéèmmmmmmlllllmmmmllkkkkkkkklllmmèèèèéóõāăăĭĭĭĭăõèkkklèóõõõóóóééééóóõõõġęĕĕęĚĚĚēďďďđĐĐēēēēđĚĬĒaaaaadĚĬĚĔĔęĖĖĚĚĚĚĬĚĚĚēēĄăāõèlllèéóéèlkkkkkklméóõõõāĭĭ
+ĭĭāóóéèmlllllmèóāāăăăăāååĥġġĔĕĕĕĕĕĕĕĕĕĕĽ$$$cc$$$Ľĕĕĕĕĕĕĕĕĕĕĕĥĥġġġă     33''''33eäêêĄĄ                                          èèèèéõāăăăõélkhhhhhklèóõóèlkkkkklméóāāăăăăăāāõéèmmlllllllmmèèèèmlkkkkkkkkllmèèèèmèéóõāăĭĭĭĭĭăõèlklmèóõõóóóééóóóõõõõāĔęĖęĚĚĬĬĖđđđĔēēĖĖĖĖĚĬĚdaaaaaaßĬĬĚĚĬęĖęęĚĬĬĬĚĚĔēĜĭăõémlmèéóéèlkkhkkklméóõõõāĭĭ
+ĭĭāóóéèllkkllméõāăăĭăăĄġġĥĥħĕĕĕĕĕĕĕĕĕĕĕĽçççĤĤçççĽĕĕĕĕĕĕĕĕĕĕĕęĥĥĥĥĥāāāăõ3'''!!''eäêêĄį                                     óéèmmèmmèéõāăăāõèkkhhhhhkléóõóèlkkkklmèéõāāăăăăăāāóéèmllllllllmèāóééèlkkkkkkkllmèèèèèmmèóõāăĭĭĭĭĭăāélllméóõõóóééóóõõõõõõĒĐĐĕĔĔĔĚęęęĚĖĖĚĖĖĖĚęĬĬïààààààààĒĬĬĚĚęďďďĖęęęēĐĐđďĜăāémlmèóóémlkhhkkklèéóõõõāĭĭ
+ĭĭāééèmlkkkllèéõāăĭĭĭĄĥĥġġġĕĕĕĕĕĕĕĕĕĕĕĕĽ$$$cc$$$ĽĕĕĕĕĕĕĕĕĕĕĕĕħĥĥĥĥĄāăăõ3'''!!''eäêêĄĄhhh                           éééóóóóéèmmmmmmméõāăăāómkhhhhhhkléóõóèlkkkllmèéõāāāăăăāāõóémlllkkkllèĮňĻĺĺĮólkkkkkkkllmèéèèèmmèóāăăĭĭĭĭĭăāémllèéóõóóéééóõõõõõõġēĐĐĕĔĔĔĚęęęĚĖĖĚĖĖĖĚĬĬĒĤĤççĩçççĽdĚĬĬĚęďďďĖęęęēĐĐđďďĄāóèmèéóóémlkhhkkllèéõõõõāĭĭ
+ĭĭāééèllkkkllèóõăăĭĳćĥĥĥĥġĔĕĕĕĕĕĕĕĕĕĕĕĕĽ$$$cc$$$ĽĕĕĕĕĕĕĕĕĕĕĕĕĕĥĥĥĥĥĄăăõ3'''!!''eäêêĄăhhhklèóāăăĭĭööĳ          óõõõóóóóóóóóéèmlmmmmèéõāăăāélkhhhhhhkléóõóémllllmèèéóõāāāāāāāõóémllkkkkléĊľĿĴĶċċĿăkkāāmkkllmèééèèmèéóāăĭĭĭĭĭĭăāóèăĳňĿÇöāóééóóõõāāõêĖĔĕđđđēĔĖĖĚĚĚĚĖĔĕĖęĬĬĚdĤc$$ç$$$ĽaßĬĬĚęēĔĕęĚĚęĖĔĖĖēĔęāõèèèéóóémkkhhkklmèéóõõõāĭĭ
+ĭĭāéèmllkkllmèóāăĭİùåġĥĥĥħėėėėėėėėėėėėėĽçççĤĤçççĽėėėėėėėėėėėėėĔååĥġġăĭõ3e3333eeääêêĄāhhhkléõāăĮĈÅÅİŉņČsóĳĵĻĈöāóõõõõõõóóóóéèmllllmmèéõāāāõèlkhhhhhhkléóõóéèmmmmmèèéõăāāāāāāāõóémllkkkkăņĶč÷ÅÅćłĴČĈĶĿČćĈăémèééééèmèéõāăĭĭĭĭĭĭăāāùĶĺłĊÇćİöéóóõõāāāõęēēēĐďďĐđđđĖĖĖĖēĐĐēĖĬĬßaĤc$$ç$$$ĽaaĒĬĬēēĖĔĔĔĖēēēĖĕĕęĖħõóééóóéèlkkhhkklāöĈöāóóāĭĭ
+ĺĭāèmmlllllmèéóāăćùöåġĥĥĥėėėėėėėėėėėėėėĬĬĬĬĬĬĬĬĬĬėėėėėėėėėėėėėėĜåĥġġĥĭé'33'''eeeäêêêêhhklèóāăČćÅÅČŇĿČÇùĸŇłİøćŉĵāõāāāõõõāĳĵĳāmlllmmèéăĳĶøöõlkhhhhhhkléóóóóééééèèăöùĊČ÷ĈăāāāõõóéèllkkkĳŉłčÇÅÅĊŇľ÷ĊŀŃİùćĺĸİöóéóééèèèéõāăĮĮĭĭĭĭăăČČĺİčĴ÷ùčĴĴāóõāĈ÷÷ĦęēēēĐďďĐđđđĖĖĖĖēĐĐēĬĬĒaaĤĤççĩçççĽaadĚĬęēĖĔĔĔĖēēēĖĕĕęĖĖġõóõöĈĶĶĊćölkkõččĊÇÅÇĈõāĭĭ
+ŉĳāāāāăllllmèéõāČćĈġġġġĥęėėėėėėėėėėėėėėėėėėėėėėėėėėėėėėėėėėėėėėėġġĥġġĄé'33'''eeeäêêêêhkkléõăĶùÅÅčĺČċĶčċĺňčøøċŀİċăāāāăöÇČŉĸ÷ÇČăllmèéöċİİøøŃĺăkhhhhèöĈĈĵĭõóóóóĭĶİ÷ċĺčćčĻĴāāõõõóéèmlkkĭŉŇĴÇÅÇćŃŉĸćĸľČùùľňĶĺĺĸāóóéèèèóăċ÷øĴčĈĭĭăĴİĴć÷ĸĶ÷ĴĻĸľŁăĈ÷÷ùıĚĚĚĬĬĬĚēēēēĐĐĐĚĚĚĚĚĬĬĚdddĤc$$ç$$$ĽdddßĬĬĚęęĕĐĐĐęĔĔĚĚĚĚĚĔāĈĊĶĸċććČŃłāiÇùøÅÅćĸĺčĭĈÇ
+ĸİċĊĊŁŃĸČööèèéõĈćùååġååħĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘęġġġġġê33''33eeääêêĄĮöóiissč÷ÅÅ÷ĺĴčĶĻĴĿŇčøøøĊĶĸĸĴăăĭùÇÇĶłùÇ÷ĶĶālmèöÇČĸņĺčĿİøøĮhhiċČČĸľčĊĳĭõĈČćøČĿĴøČĸČ÷ĴāõõāāāémlkkŉņčÇÅÇċľŉłČċĸČùùĺŉŉĻĿľĻĶóóééèéĮċ÷ÇÇĊČċĶĭĮČċøÇČŀċøĺĸĴĶČÅÇÇøčĚĖĖĖĬĚĚĚĐĐĐđďďďĚĖĖĚęĬĬßdddĤc$$ç$$$ĽddddĒĬĬĖĖēďďďĔēēĖęęęęēģČĶĺĊććĊĿŉĺčÇÅÅÅÇčŇłĻĸčÇÇ
+ČććĊĻĿċćććİĶăóăćùġġġġġġĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘĘħġġġġġ''!''333eeäêĄĮİŉĿösÄÇÇÇÅćĺłĿčĸŃňĴøøøćĶľľĶŃŃÇùÇÇćŁĿùÇùĴĺŉămĈÇ÷ĸŇňİ÷ćøćĶŉĳiĊĊČİĺčĊİŃłčøčČİĻİÇćč÷ÇČĺĳāĈ÷øćĴĳăkăŉčÅÇÅøĴňłċÇČčćċĸŉŉłčİčČćöóóééöČĊùÇćŀŁĻľŁČĊĊ÷øĸİ÷ùĴĸĺċÄÄ÷ĊċĢĔĖęęĬĚęęđēĔĔēēēĬĚęĚĬĬĒddddĤáccĤcccĽddddÙĚĬĚĚĖēēēĚęĕęęęęęĕĔıİĊćĊĺĺņłİĊøøÅÅİňĶĺłľøÇć
+İĊčĶĶċĊİċčľŀŉĮĈùøĥįĥġĜĜĜĜħħħħħħħħħħħĜĜĜĜĜħħħħħħħħĜĜĜĜĜĜħĜĜħħħħĜĜĜĜĜġġġġ3'!''333eeäêĄįŃŉĿİćÅĴĶćÇĊľŉĸĸċĴĶùøøčłĺİĶľľĴĊùÇċŁņċÇøİľŉŇĸ÷ùÇćĴČċ÷÷÷čŀňŉłċčİİčċĊĊĴĺĻÇćĶċİĸČĊĴċùùĺĶņİČČčľŀĶňŇŃłøÇø÷čłľĊÇùùùċľņŁĺİċčĊùùĴóóéāććĊøùĿņĶĴľŀľņĺ÷øčĊøČĺłĸĴÅćľŁĪďďďēēēēđďďēĚĚĚĚęęęēĖĬĚÙddddëĤĤĤĤĤĤĤĤdddddßĬĬĚęęĬĚĚĚēĐĐēĐĐĐēđķĊĊĶňŀŁŀĺČćÇÅ÷ĸĸùĊćĺŀĶŀ
+čċčİĴİĶĴĴĿŉňĺĴČùČĻĶČĤďđēēĕđđĕēēĕĐĐēđđĕēēĖęęĚĚĚĬĖęĚĕĕĖēēĖĕĕęĕĕęĕĖęĖĖıČČö3'''333eeääêĄĵŀŀĿŀĸĶŃĴčĊøĺŃĴĊøĸĸĊøøİĻćčľĸĊČċÇ÷ĶŇĴÇ÷İİĿňĺŀĻĶČčĸİčù÷øłŉŉŉŁĴČČĊĊĊĊċĺŉĊÇČĸİĺİø÷÷ćċùĻŇľİĊ÷ĴĶİčĴĻŇċÅùùĊİİĊČĴćùčłľĶČİČĊİĸćùľăiõćøøÇ÷ČĸľĸłņĿŃŃù÷øùøÇċŁŃĻľčŃņĺĖďďďēēēēđďďēĚĚĚĚęęęĔĬĬßddddddddddddddddddddĒĬĬęęĬĚĚĚēĐĐēĐĐĐēđĔčĴŇŉĿŃŉİÇÅÇùİĺĊÅÅİŃĶćĸ
+ĶčČĶĺĴĸĸĸŃłĶČĶĊćĴİċčçďđēēĕđđĕēēĕĐĐēđđĕēēĖęęĚĚĚĬĖęĚĕĕĖēēĖĕĕęĕĕęĕĖęĖĖıù÷s33''''''3eääêĮİŀŉĻĴĴĺčČÇ÷ŁĶÇùĊİĸĊøćĸĴċŃņĶİĴ÷øČľİ÷ÇČččňŁĿŀčĴČčĶċøÇùċłňĿĸĶøøČčČčĶľŉŁÇ÷ččĴĶù÷ćùčČćĿŀĶùÅćČććÇĊĸĴÅ÷ĊøćİČİĴĸĺČłĺċİĴĴĊĴłčùčňľCø÷Ċ÷øĶĻľňŀŉĸľľćùİ÷ć÷øŀňĺČİĶĴċĔđĐēĔęęēđđđĐđēĔĔĖĔęęĬĬęßßßÙÙÙßßßßÙÙÙßßßßßÙÙßßĬĬĚēĕēĕēđēĖĖĔĔĕĖĔĔĩĸĻĺĿłĸÅÅùčččĊÇÇĊľČù÷ù
+ĸččľĺċĺĶĶĻČČĸČĊċċĊĴČçďđēēĕđđĕēēĕĐĐēđđĕēēĖęęĚĚĚĬĖęĚĕĕĖēēĖĕĕęĕĕęĕĖęĖĖıĊĊs33''''''3eääêĮĻŉłćÇùČøÇøĴĶÇÅČøčĶĊČİĴĴŇŉĻč÷÷ćùøİÇÅĸĺČĸŃĴĺČÇčČČÇÇÅ÷ċİŀĸĸĴùÅÅ÷ĸĿņŇňŉĴÇøùøĴĊùİĻĊĴčİĶİćÅÇ÷ÇćÇøċ÷ÅĊċ÷ÇøİĻĸùĸĶÄćċČĺłĴİŀİùċłŉŉøÇċčćĺŉłŇŉłŁĶĊøøĸĴøø÷ĸŇŃĊÇĴćÅÅçĽĩııßÙÙÙÙÙÙÙÙÙÙÙÙßßĚĚßßßßßßßßßïßßßßïïïïïßßïïğĬĚßßßßßßïïïïĤıııĽıčČĺłĴøÇČĴĊččøÇİŃčİùÇÇ
+İĊčŀĸĊĸčČćĊĿĸČćùùĴĶčĪďđēēĕđđĕēēĕĐĐēđđĕēēĖęęĚĚĚĬĖęĚĕĕĖēēĖĕĕęĕĕęĕĖęĖĖıłĴö33''''''3eääêįŉĴÄÄÅćİùÅÅČÇÅĊùćĺĻľİøćŇŉčĊČÇùøÄČćÄùŃŉĶčøċŃĊČĴŃĊQ~~ĶŀłĸĶċ÷Ç÷ÇùĸĻĊİĶŀčÇĊćČĊ÷İŁİİĺčĺľčÅÅččćøøĴčĊÅÇÇÇćć÷ùČċĊćÄÅČĿňŃĴĻĴĶľČÅĸŃĊøć÷ċĴİĶŇŉĴČùÇøĴĸù÷øćİŃŉİĸĻøÅÅĴŉČùĊdaaaaaaadddddÛ×Ûï××ÛÛÛÛÛÛÛáÛÛÛààààààààáááðààààààááááá{^~ĊĻİčİņłĶćčĴĊĶŁĸøĊċÄčĶ^~Ç
+ććĸňĸċČććČŃņċÄćİĿňĴĺńđĐĐđĐĐĚĖęĚęęĕēēĕđēĕđđęĖĖĖĕĕĖĕĕĬĚĚĚęĚĬĬĬęĖĖĚĚĚĬńĻĊöee33'''3ääêĄĄĵøÄÄÄ÷ćČ÷ÇùĸĶČĶĊčĸŇŀùøİŉČùİĊÄøÅ÷ćÄøŁŉĿÇùčňĶĶľĺĊ^^øĊŃĿ÷ċċùùćĊČčĻčùĻĻĿĶċĺİČĊĺŇĶøĶĊĶłĊÄÅĺŇľùċĸĿŁøÅùČŀŃĶĶĊċÄù÷ÅÅČŇĻĊć÷ćĻĊ~ÄĶččÇÅĊĊøČĿŀĻøøÄ÷ČĶČÇùøćŀŉŉľĻċÇÄÇŀŇùĊĺd××××××___aaaaaaaaaaàÛÛÛÛààààààààà×××××ÛÛÛÛÛÛÛààààààáúċĶŁňĶćİŃŀĻĸĴċĶŃŁČøČù÷č^QÅĸ
+ċŃù~QÅĊčİľĴø^^İňņĊċŁĽĐďďĐďďĖĕĕęĕĕēĐĐđĐĐđĐĐĖĕĕēđđĕđđĚęęęĖĖĬĚĚĖĕĕĚĖĖĬĽĴ÷se333!!''eäêêĄįøÄÄćČČĶĺľŃŉŉľĶčĴņŇčøùľĴùøċøÇĊøÄÄÄĴŃŁľĻłŃĺİİčČ^QQùłłÇÅùĴčøÇćČĊč÷ùĺľĺčùÇQ^čĻľùÇĊčľćÄÇĶņĶčøİŃŇċÅċčŁŉņņčÄÄÅ~~~ÇľľÅĊùÅčĊ^^ÄČčĊ~ċĻùćĶċİİù~ÄČĊĴĴİĺİĸŉŉŉĿćÇ÷ÇĶŉŁ÷Čľaaa×ààá××××××d______Û××××××ÛÛÛÛÛÛÛddddd×áááëëëñëëáÛÛÛıņňŃňňčİĶĻĴİċĺĻĸčùćøøÅQQøùĺ
+łČQQ^ćÄ÷ĶČĶù^~čŇĴ^^ÅıĐďďĐďďĖĕĕęĕÞÞÖÖÖÖÖÖÖÖÞÞÞÞÖÖÞÖÖÞÞÞÞÞĖĬĚĚĖĕĕĚĖĖĬıÇÇse333!!''eäêêĄįùÄÅĶċČŃŉŃłņĸćĸŁŉĶĴċćÅčİÄ÷ċćĊĶÇÄÄøĺŀņŉŀČĴćÅÄ÷ÅQQ~ŀņùÇøľŇċÅÇĊù÷ÇÇčččù~H^QQ~QİÇ÷ČčİćøčĴĊċİČĴĸċÅøĊİŀĴĿłø~ćÄ~~ĊľŁ÷ÄĶøÅĊ~~ÄĊùĊøÇİİĴĻćİù÷~~ćčøùČľĻĶĺĺňľÄÄĶć~ćłĸøĿĺdddáĩçççĩçççĤĤddddddáààààààÛÛÛÛÛÛÛ×××××ëĩçççĩçççĤĩëëëıŃĶćĻŇĻċĶČČċİĶĿĻČć~QÅÄQ~ĊÅÇ
+øQQ~ĊĊÅİćİĶÅ^~øĴø^^ÄıĐďďĐďďĖĕĕęĕ""""""""""""""""""""""""ĖĬĚĚĖĕĕĚĖĖĬıÅČĮee33'333eäêĄĄĮÄÄÅøÅĴňŁøøøÄčŁÇ^ÇİĊÇ÷ĴÇÄćČčİĴÅÄÇĸŉňŀŀøøÅ~^ÄÄ^Q~ĻňčÅĊłŉľÇÅĊČćÅ÷Ķİ÷ÄQQ÷ćQQÅİŃĊİĺňĻ÷ÅÅÅÅčĸĴćÇÅÅÅÅčČćĶĻÇćċ~Äİňņċ~ÇÇ^^ÄÇČċć~ÇÄ^^~ĺłĸć~ÅÄøČø~ÄùÇÄĸĶČÄQ^čÅQQÇŀĺĶĴ^a__Ûç$$$ç$$$cĩÛÛÛÛÛÛÛÛÛàààà__aaaaaaaaaaàç$$$ç$$$cĩñññıÇ^~čŃĺĺč÷ÅÄ÷øľņĶÇ^^ø÷ÄÄ~HH
+QQÅĻŁľİčùÇčÅ^ÇùĴċ~^ÅjĐďďĐďďĖĕĕęĕ"#ÖěěěěěěěÖ""#ěěěěěěěĔ""ĖĬĚĚĖĕĕĚĖĖĬıĴŃĵee3'''333eäêĄĮÇÄÄćľŉņĊÄÄÅĶĿÅ^~ĴĸİĶŁćÅĊĴĺľĴċÄÄÅĸņĴċćÅÇ~^QQQQ~ČņĻ~ÇĻňĶÇÅùĴĺù÷ĴĴÅ~~ÄĊĊQHQĸľČĿłŉŃćÄÄÇċĊŃŃČÅÇÅÇ÷ČĸĊĊĶİċČĊùĴňŃŀİÄ÷÷~øĶľčćÇ^~^ÄĊĴłňĴÄÄĊćøÄ~~~~~ÅĸĺÇQQÄÄQQ^čĻĶĴ~Qa__Ûç$$$ç$$$cĩÛÛÛÛÛÛÛÛÛàñññÛÛÛÛÛÛdaaaaaàç$$$ç$$$cĩñññv~ùİĶčİøÄÄ^^~ćłĸİÄHH^ĊİÅQHQ
+Q^ĶĻĶĊćù~ĊŁÅ^~Åİċ~^^jĐďďĐďďĖĕĕęĕ"#"Ĕěěěěěě""#"ÖěěěěěěÖ""ĖĬĚĚĖĕĕĚĖĖĬĽĸĿįee3'''333eäêĄįùÇČĺĴčİÅćİĻĸÄ^^ĊİČČİĊÄćċĴņĻċčć÷ćŃŇĶČÇĊùÄQQQ~ČĸľĺÇ^ČņľČčĴċčøÅćİ÷QQ~ùčÄHHÅņù÷ľŇĴ÷ÅÄ÷ŀŀĺŉĻÅÅøĊččĿĶċččÅÅ÷ććĶČÇİùĊČÄÄčČùù÷Å÷ùċľłĶłĊčÅćĶĊÄù÷ÇÇČĸĴČøQQQ~Å~ÄİøĺĶ~Q^dddáç$$$ç$$$cĤ××××××áàááĪĪĪĪĪĪĪĪĪádddd×ëç$$$ç$$$cĩëëë{ĴĻČ÷ćÄ^ÇÄÇċİĶĸČÄQHH^ĺİQH~ø
+Q~İĶČ^ČćĴŇĺÄ^^ùčĊÅÄÄçĐďďĐďďĖĕĕęĕ"Þ"ÖěěěěěÖ"##Ö"ěěěěěĔ"#"ĖĬĚĚĖĕĕĚĖĖĬıĊĶĮee333333eäêĄĄįČĻłčÄ÷ĶčŃŉĺ^^^øÇÅčİ÷~^ĻčĺĸøĊŀĻİĺŉņĺİİĺĊ^~^øłňłčÄ^ÇĻňĺĸĻčÇÅÅÇùĸ~HH^ùć^HQĸł~ÇİČÄÄÄÅĿŉŃŀĸÇÅùĶŃłľłİİİÄ~ÅøùĊÇ~ÇĊČĶÄ^ÇĊ^÷ÇÄĊĸŁŇňłĻćÄĴćĴĴÅċĺĴľŃňŃùÅQQ^Q~ùćľČčĸÄQQ÷aaaàĩçççĩçççĤĤaaaaaaàÛÛÛĪĪĪĪĪĪĪĪĪáaaaaaàĩçççĩçççĤĩÛààıŀİÄ^^^÷ćčłņĻċĊć~^HH÷Č^HHćĿ
+Q÷ĶŁċÅĴŁňľøÄ^ÅČććÇĶċçĐďďĐďďĖĕĕęĕ"ÞÞ"ĒěěěĔ"Ö##Ĕ"Öěěěě##Þ"ĖĬĚĚĖĕĕĚĖĖĬıčĴö3'''''33eeäêĄĵŁŉĻÇÄĶŀņŉņÇ^^Çø^ĴŇĴÄ^÷ňİčÅÇŀŉĸČłŀĸĻČĿĸ~čø~ŀňņùQ^ÄĊĺčČİĊÅÅÅćİĺčQHQÇć~HQČŁĺÅćċÅÄÅ÷ĺŇŀĸćÅÄćĿŉŉľĺĶĸľČ~øčćčĊÄøĶĸĿć^^ċİÄÇ^ÇĺňňŇŁĿĶ÷ċĊøČć~ĊĶņľĶĶĸ^~^ċÅQÅĸİĴĸĺÅQQøľaaaàç$$$ç$$$cĤaaaaaaàÛÛÛĪĪĪĪĪĪĪĪĪáaaaaaàç$$$ç$$$cĩÛààıĴć^^~ćĸĊĸŀčøÇččÅ^QÅ~QQQQĸŃ
+ÅĶĸĸ~^Ķňĸ~^^~÷čĺĶĸņľıĐďďĐďďĖĕĕęĕ"Þě##ěěěÖ"ě##ěÖ"ĔěěĒ"ĒÞ"ĖĬĚĚĖĕĕĚĖĖĬĽŃĶC3'''''33eeäêĄĵŉľÇÄùņņĻčċÄ^ÄĺčĴŇİ~^øĶĻċćøŁŉŃćČĻčĸİľŉÄÅč^ÅŁľĶ~Q^ùČùÇİČÅÅÅČňņĶ^HQ÷İĊQQøċć÷ÅĊĊÅćİŀŉİċČÇÄĊĸĶľč÷ĊĶŇĴĴÇĊÅÅĶİù÷İĶĴù~ĊłČ^^÷ĻňŃčÇĊĸĿĿ÷ÇćÅ~ÄİĻĸÄùİć^^ĶĴQÄľĸÇČłÅQ^Ċĺĺdaaàç$$$ç$$$cĩàààààáááááĪĪĪĪĪĪĪĪĪğëëëëëĤç$$$ç$$$cĩëññıĿĊÄÅĻňĶ~ùÅ^ÄĊĸÅQ÷Č^^ćččİĻČ
+ÅčĴù^ćŇľÄ^^^øĺľčùŁňČjĐďďĐďďĖĕĕęĕ"ÞěĒ"ĒěĔ"Öě##ěě"Öěě##ěÞ"ĖĬĚĚĖĕĕĚĖĖĬĽŇĸs3'''''33eeäêĄĵĶÅÄÄĴĻĶćĴİ÷÷ŁŃĸłč^^ÄċĊćčùĸŉłČùĴĶø÷ĴŉŉÅ~ÅQČĻĸĺ^QćĺĴčùùÅÅøĴňŁİ÷HHÅĿŃć^ÄċćùÅùČčċćĶŉĻ÷ČĊć÷ĻľŀľøøİŇĻ÷ĸč÷ÄćŇĶÅÇĶčććĴŀĸćÄ÷ĊĻņč~ÄùİľćÄĊ~Ä÷č÷÷Ç~÷ć÷ÄĺŀÄQøČÇ^ĿİÅ~ČĴćČa__Ûç$$$ç$$$cĩÛÛÛÛÛÛÛÛÛÛĪĪĪĪĪĪĪĪĪñáááááĤç$$$ç$$$cĩáááıĿİČĶŇŁÇ^Ä^ÄĶĿĴQÅĻ÷QčĺņņĿĴľ
+^ùİċİĿĸ÷^^~øľŃć÷øňĸ~jĐďďĐďďĖĕĕęĕ"Þěě#"ě##ěě##ěěÞ"ĒÖ"ĔěÞ"ĖĬĚĚĖĕĕĚĖĖĬńŉĸöee33'3eeeäêêĄĮÅÅČċĻŀĺ÷ŀĶùĸņĴČÇ~^~ČľøÄČĊłŁćċĶĴùÅČņŉņÇÄ÷ÅċİĻĊQ~ĻİĴŀċċĊİĺŁľĴĶÄQ^ČĿĶÄQÅĶĺİÇċčĸĊĴłĺÇøĊČĴČłŃŇĶøćĸňćÇĴøÄÄĴňİ~ĊĶčĶľňčøùĊøćľňĴććùĺċ÷ČÇćčùø~ÅÄ~ĴĻčĺŀ÷^÷Ç~^ÇĻĸĴÄČÄÅİdaaàĤcccĤcccáĩÛÛÛÛÛàÛàààĪĪĪĪĪĪĪĪĪñááááëĤĤcccĤcccáĩñññıČčøÇčù^~^ÅŀņĿİùĺĶ~ÇľņŀĶĴİč
+^ÇĸŁŇŇć^^ÅćĺĿċùćİņÇ~çĐďďĐďďĖĕĕęĕ"ÞěěĔ"#"Ēěě##ěěě##"ÖěěÞ"ĖĬĚĚĖĕĕĚĖĖĬńŁĶsee''''33eeääêĮøĶłłŉŇĊùņİÄĺČ~^^^ÄĸŇŃù÷ĴĶĻċĊĿĶÅÇĶŇňŉŉččćÄÄĊİ~QøĴČĿŇņňŃŀłľŃŉŉćÄ^ċć÷QQĺņľċùùĶņņņĶÇÄÇĊĺĴŁŉŇĺćÇùĺĺĊĶč~ÄĊņŇ÷ÇĸĶĸľĺĿÄ~÷ċøĴňňĿİùĴŁĶľİĸĶÄ~ċċÅ~ĴňňĴŃċ~Ûd×jààıĤd×j×dÛ___dĤĤĤĤĤĤĤĤĤáaaaaaadaaaĪĪĪĪĪĪĪĪĪëdddddàĤĤĤĤĤĤĩĩĩĤëëëıĴù^^Å~^~ÄľŃĶĶĶĺŃč÷ĸŇĺćĊùQQ
+^ćŁňŇł÷^ùİĊċùć÷ÅľĴ~÷ĽĐďďĐďďĖĕĕęĕ"ÞěěěÖ"#ěěě##ěěěĒ""ĔěěÞ"ĖĬĚĚĖĕĕĚĖĖĬńņŉĮee''''33eeääêĮčŀĻŁŃĶĊĺŉĸČĺ~^^ÅøĻňŃČøøİùùİŀŁøÇİĶĴŇŉŉĻĴćøĴĻÇQ÷ŁĸŀňňŉłŀŉŉņŉŇĶİ÷ćĴĸć^čŇĶčø~ÇŃňņČÇÅùİĿŀłňŁłċĊćùİŀłĺĴĊľňŇĴÇİČČłňňĻ÷÷ĶććĺņŇĿİùĴņňŇŃľÅÄĴŇČÄĸňňŃłľÄjdddàààÛddddddda_____a___aaaaaaaaaadaaaĪĪĪĪĪĪĪccëdddddd××××××àëëëëëëıłć^øćÇČİĶĺİİĻĺĺŇĸİĿŀĸŁčÄ^ĸ
+ÅĸŇňľč÷ČĸĶĸľľĸ÷ĸňĸÅĻĽĐďďĐďďĖĕĕęĕ"ÞěěěÖ"Öěěě##ěěěĔ""ěěěÞ"ĖĬĚĚĖĕĕĚĖĖĬńŇņĮe333'33eeeäêĄįłņİĸĶČċĿŉĸİĶÄ~ČŀİĸĺČùøČĶĸŇŉŉİÇčĶĺŇŉŉŉňĺĸĸĿİćčŃŇņňňŇŇİŇŉňŃŉĶ÷Ċ÷ĶŃŁøČŀŀ÷ÄÅÅĸŇŁĊÅÅĊĶĴĻĺİŀŉŉłŁČČŁŉņľľŇňňĺİİć÷ĻňņňňĺĺĊÄİčľňľÄÄĻňŁňĿÅ~čĿĻ÷čňňŃĴĸć÷çdddÛàààddddddd×d××××××××××ÛÛÛÛÛÛÛÛàÛÛÛĪĪĪĪĪĪĪààë××××ÛÛáààáááëëëëñññńŇčøİćĶČČİİİİĴĶľŃćùćĊİĊÅùĶņ
++/+/9@@>7++*&&*&&&./5ĐďďĐďďĖĕĕęĕ"Þěěě"""Ĕěě##ěěěÖ""ÖěěÞ"ĖĬĚĚĖĕĕĚĖĖĬçU843''''''3e3eäêö&&*+/9@@>7+++++.9UUT97../78/&&*&&&&.9@U@@98989>8/98/..77778++*+89>@>@TT887/+&&+@UT@U@@@@98899TUU9./988.++/78TT8//9997/87/+&&&+@vvT8./89@>/..7cd×jÛÛ55××5cdcÛdd××××××××××à××ÛÛÛÛÛÛÛÛĪĪĪĪĪĪĪĪĪàddddddáàààààààáááááj/.//.+&**&&&+/7>98/.../TWW
+///97789U@@7+*++//785ĐďďĐďďĖĕĕęĕ"ÞěěÖ"Ĕ"Öěě##ěěĔ"ÖÖ"ěěÞ"ĖĬĚĚĖĕĕĚĖĖĬj9/43''''''3e3eäêö+/98/8TU@8//878>@UrrUT@@@98977/.*&&/TWvU9*&&*//****&*+88>TU89@@/.79>TrrUUW@7+.88>T9877>9TU@7/.8>8+./+&&&&*.898/.7>9@T@8+**&&&*7TT@8/78>T>//75dddddd×àààÛdddddd××××××××××à××ÛÛÛÛÛÛÛÛĪĪĪĪĪĪĪĪĪàddddddáàààààààááááájTT@@@8+**&&&&*+.>UWrUT@@99
+7..././>@TrU98/8TUT>jĐďďĐďďĖĕĕęĕ"ÞěĔ"ÖěÞ"Ēě##ěě##ěĔ"ÖěÞ"ĖĬĚĚĖĕĕĚĖĖĬj+*4e333333eeeäêĄö/TU>7@vr9778889@TTvvvvWU>99>TK@7+&&+9@@>7&&&+/+******.79TTT@@UT7787@TWWvvyr87898@T8*&+8TWT8.**./>89/+&&&&&*.++.//>@TU@9/.+*&&*+788///7>TT9@@5dddddd×ààà×ddddddddd×dddddddddd×××daaaĪĪĪĪĪĪĪĪĪğàáááááááëëëëëÛÛÛÛÛÛjWvvvrT9.**//+*+*/@WrrrW>98
+****+/8T@UrrT@>>UrrUjĐďďĐďďĖĕĕęĕ"ÞěÖ"ěěě##ě##ěĒ"ĒěěÖ"ĔÞ"ĖĬĚĚĖĕĕĚĖĖĬj&&4ee3333eeeäêêĄö8TTTUv{v@897++.7@@TUvyvK98>TWvr8+&&*++**+**+..*++..788799/.89>@UrrK@@9KvÏÏv8+/9@U97&&&/rvK.*&+78UWT8/./77+++***++7UyvUUUU>98/.+*+//...8@@@TW@cdc5×d5jàà5cd×aaaaaadaaaaaaaaaaaada___ĪĪĪĪĪĪĪĪĪñÛÛÛÛÛÛààààààád×××××jv{yvr@>/88@UTTU9>8889878@@
+&&+/+/8KWvUWK@@KUUTKjĐďďĐďďĖĕĕęĕ"ÞĔ"ÖěěěĒ"Ē##ě##ěěěě"ÖÞ"ĖĬĚĚĖĕĕĚĖĖĬj**4ee3333eeeäêêĄöKUrrUrvr8/.+***.8@@TUU@9@TWrWUU7+*++**&*+./787/7//.8>7//+**8UKTWrvWT@79UyvWT9/8>>7.+*&.>vy>.*+/779@>>>>UU@.+**&&&+>v{yvrvrvrT>97+++//++..7>@jààà×dd××ddcàààdddddd×dddddd××××××××dddĪĪĪĪĪĪĪĪĪğàáááááëëëëëëñàààààájUUU@7///9KWrUWvvr@8../+/>9
+97889898KK98//7@KU9.5ĐďďĐďďĖĕĕęĕ"Þ##ěěěěě#"##Ö"ĔěěěěÞ"Ö"ĖĬĚĚĖĕĕĚĖĖĬj/+4ee3333eeeäêêĄöU>///8U>.++..+*+/9TT9.**.KW@7+*+/..++/7989>@U>8/../////&&+8>UTUvU88>KUK777@UWWUTTrT.*+7@rrK7../877@TU@>>K@/+.88///KvyrWv{{U@TUT9/+//.*&&+7KWáàààdddddddÛààà×____________××ÛÛáááááááğğğğğğğğğëááááááëëëëëëëëëëñññjWvU>>@KUWWT@TTvv@/7.***++*
+UUU@K@WK8>K>7++.788/5ĐďďĐďďĖĕĕęĕ"Ö"ĒěěěěěĔ""#"Öěěěěěě#""ĖĬĚĚĖĕĕĚĖĖĬj>Tsee33'333ääêĄĄöW;**./////.//+*+9KT8.&&*/>>>8+***./+.7>WrWWrWU>7.***+.+&&*.9WW>8++>KKr>/*+78Kvvy{yU8++/WU>7++*+/.+78>;/++77777>TTTT@WvWUvr@88>>KUUK8/+*&*+8T9àààcdddcddÛàààa____________××Ûàññññññññññññññññññññññññëëëëëëëëëñññj>rT8WvWUWU8+/8WrT/+****+++
+>;8>WWKK>>88.+../.+.5ĐďďĐďďĖĕĕęĕ""#ěěěěěěěÖ"""ĔěěěěěěĒ""ĖĬĚĚĖĕĕĚĖĖĬçWrs33'3'''3eääêĄövrK8/++/88//>>//KWW>7*&*>WUK>/8878;;;//KrUKrvyr>.+*++*****+>UU;7.*.>WvU/+/8>KTWvyWK>8/7>KUWT87788/;@K>/*+KK>>>;78TrrWUK>TTK>>TrvWUTUK8+*./>T>95/+.4&+5jU95/555jjj555555555jjĤĤĤĤĤĤĤĤĤĤĤĤĤĤĤĤĤĤĤĤĤĤĤĤjjjjjj555jjj@KUTKTW>8>8//8>TUrK7..+./8>
+;77KrWK>>/*+8/.///*.7/./7>8.**+.8;+8;8787.+4*+.././KWU447+.;K>>KUrrrrrT8/;K88KTUUWWrrvvrU8//7>TWWrU>KWvvU;+*.TrvrWryyyyyU>///8TWWrvW@///+**+/>>>KT8/.*++>UKK;KTTK>/@vvU>7.+/;UrvrUUT;>>UrrT8./Kvvvr>.8Wy{yrK>TTWUr{{vUTrrWU>>>;8;>T8..+++7>>8.++7KvyvrUK>//>>>>/jĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦK>/...+++78KUWW>>>>>8.7;WTKUWWK;./777;K
+>>KUrUK>K7+.>8+787+/>KUT>TU>/.+.//+/KK>7.++7;>7/87;UrW>8./KWvrrWvyvUTKK>7/;UUWWWrWTTTKTUTKK>>KWyyW>7>UyyrK;;;KWrrv{{Ï{yvK>;/.+/TUUWrT8/.*&*+>WrWK>7+**++//+/8K>>KU>>WUK;;7.>WvrWUWrUK>;>TWTKK>Kvy{yTKWyyy{vK7;UWWrvvvWv{{vUTKK;//787.++.7788/++/;8>KTUT;/++;;7.+9ççççççççççççççıııççççççç;/./7/./7;;KTWW>;88;7./>UTTU>>>>877;;;;
+WTUWUT>;UWUK;77;>7/;>UKKUWrWvU>/+*.>ryU>7/;UWWKTK>>r{vKKTUrvv{Ï{{WK>>>7.+.K{Ï{yvvW;+**/>KTUWWrvvr>.*/jÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ5+7;>>>Kry{ÒúyU7+./77+**+/8KTK;;7..;;+*.7>K;>>;>8.+++/>UK>KTWyvWWrvvWK7*7ryyW;++KrrUrryvrU>>;;7/++++//78;7/;WvWK;7/.
+UWSK7/7;WyyvU>KUuU>>KK;;WrWSUSK;/+.>rWK>;;>r{yrWWWUryWryÏ{yvWruyyrrrW>.**;WuuvyyrK7+*&&+/;WÏ{yyWWK7+9ëííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííí5*./7;>Wv{{yrU;0./;;.**.7TrvvWK;7;;/+/>UTSrvuWU>+*+.;UrWUWSrÏyy{ÏrK7/**7r{{W7/0>ryyyy{{ÏyU;8;;>/.+./++/7;Tru{yW>/+*
+UWSKSS;:77JSSJSr{{rUUS;7/;;SUUJJ>;>;77JK>70JuyyyurUSKWyyu{{uWWWry{{rK>;70;Sry{Ï{{yr;....0KyúÒrSSK7:9ÜÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝ5;JE;>SSJ;0;KSWWWJ877;:7;7JWrruuU7.7JWruuSKUUUS;0;KrvrSE>JSrWWS>;>0../>UryuJKE;/;SWWryyuurrUUS;>:JSS;7;;KKSUK;>;;>
+uuquyuS7++,:Squ{úÒ{qSS;.***7SYUUS;7100,;E:;JWy{Ï{qUWYSYqy{yuWryyuy{{uSEE;;JSuyÏÒÏuWWUSE07SuyrWSE>KUàÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚTrWJ70;;1/1;Sy{yuryW:1JK;JqyuuuY7/KruqWYSE;SWSE77JWuuuuSEJuuU>/0;;7JSK;;JSUqSJ;.+7Sry{{{{rSSK>EJKSSSW{Ï{yU0**EryÒ
+;EESqqqSJE0Eu{ÒÒÏ{uWWJ71++:JSqYSE:,,,:;ESJYYSYYJE;JEJJEJJSJEJquYWy{yyqSJE70:JSqYSSUuuS;7;JSqWYJ;:SàÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÚÜ@JSJJYq;7;SYqyyyuyqSEJSqyyuSJJSJSuuyyuqqYJSqY;10;WuÒúÒ{uuuyuS7,001SWUJ:0;WqqJ1+*0JUqy{yY;:07;JqYSEEEYWuu;**0Su{{
+0::;YSYEJSSuÏÏ{{{uWJJ:;;:Juy{ÏyS:::EJSYYquuYJSYE1++1EJJSSE;SYqYJJSquyzuqqYJ10::,0:JSSSJJJJJJSSE17jææææææææææææææææææææææææææææææææææææææææææææææææææææææææææææææææææææææææææææææææææææææææææææææææææææææææææææææj:Jq{Ò{J1;YYYy{yuuuqqquy{ÏyYSYyy{Ï{uqYYqYJSuWE:1:Yu{ÏÏ{uyyuuYJ1,0:SqJ:00Eqyzq;00:SuquuYJE:7EYu{yW;00:JYS:10;q{ÒÒ
+11:JuuqJJ:Jq{ÏyzyqSE;01:;JYyúúÏqE:ESqqqYYqqqYuqS:,,EYqYSYJJquqSSSSWqYqWYYqY;,11+*:SYquqSJEJJJSJ:@ĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝĝjYzÒú{YE;EESuyÏÏzuYYqqYYqqqqquz{{uJ;;:;EJSYSEEEEqyuu{{uuyuqqYJ:JYqYE:00JyÏ{qSEEEEWuqYYJE:EquzzuS:,1ESSJE:0;Su{Ò
+E::YuyuYJ:0Eu{{ÏzyuSJ;11EESzÒÏÏuE;JSSYSE;ESq{ÏuS11Ju{yYJJJYuyuYYqqSE:;;::EJJJE:,0;Yy{{uYSSEEJJSUÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝjzzÏyuqJEJYq{ÒúÏuYJJJE;;JquqYqqSE00::1:SYJJSYqYYqqqzÏyyyuquyuqy{ySE::ESqzyuqSYSEESJJJEEESu{yqYJ;1ESYqY;1,:JYSY
+JE:JqqqR11:SuzuquzÏuYE::YYqzzzyYE:EYYyqE01SuzzqE1:SqzÌuqYq{yqyuYSE::;:1:::RYSJ;::EYuz{zqSYJ::ESàÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝjquuytqYqyzÏÒÏ{zYE:11::JyÒ{uqYJEEEEEERuzyyuuyqSYuuyzuqZYYqz{ÏÏ{uZJEJJJJqy{zuquqEEEEE:EJqyÏzqJSJ:EYqYJJE::JYSY
+RJ:::JqqREJYYqE1:JRE:0:JqqYuuztqYE:RqtqY::::EYqYEEEJqzË{yuqZR;:JR:1RRE::::JYYJ:1:1:EJYZYYZYYJ15ÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝÝàrREYYYSRZqtÌ{uY:0:::1;YzÏÏÏËzÌÏÏuYJYyÏúúúyREEYtuuuYJJqqYqqquqZYYZqZYRJRYuzÏÏzZt{zzZJZYuuqYqZRE::JJREEEJJYZYY
+YYE:EE:DRR:::EE11,:111ERpttzzzqRJEJYZRERRRYJDJRJEEYYuzÏÒÒzqYJEE:::EqpYRYYYqtuqJ::,0:EERYqpquRjğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğJ:EEJEERJqzÌqE101:EJRZÏúÒÌÏúÒÒúÏtquzÌúýúu:,:qÒÏÏtqZRZqqzÏÌtY:01JzÏ{zqRYZzÌÏÏzuqqu{ÏËupYYYJRRR::JEEEJRZqqZtt
+tttYIEERqpZIRIIEEE0,DEIYYYRYqZZqttYYZXRE::E1011JZttttËÏÒÏËttqI:EIDEpÌÌÌpXYqËËZE::DEERZYRRYREjððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððçRRYRI:EYtqYRE:EEIRRYzúúüúÏÒÏÏÏÌtYIRÌúÌzzqYqzÌÏËtqqYRZpzÌzttYEEZËÏÌZRXpqZZqYRRYqzzËtuzÌÒÏËtpZYIYIIIIRYtÌÒÒÒ
+ÌËÂptËuzÌÏÌttpRRID,,1:ERZtpppttËÒÌËÂzpREEEEED::IRYZzÏÒÒÐÒúúüútIRRRqtÌúÒÂppËÒÌYRIRYZtzpXZZRRUââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââââjttpXIRqtttqRRRGDRqpÂÒüüÒzzÂttttR:DRpzÏÒúúÒËÌÒÒÌtYYYRIXtÏúÏuR:YtÌÌztËËpZYYGEE:GRpzzÌÒúúýüÏÏtZEIIRYRRuÌÌüúý
+üúÒÒÒÒÐÒÏËËËÂptZIEGD:::RtttpZXZttttÂÂpRYXXXZZRIIXRpÌÐÏÒÌÒýýýúÂZRIZttÌÌÂpXZÌÐÂZIRZYpÌÐzZZZRvëãããããããããããããããããããããããããããããããããããããããããããããããããããããããããããããããããããããããããããããããããããããããããããããããããããããããããããããããããããããããããããjpttpqqtÌÏÏÂzpRXpptÂËÌÂÌËtpXRXqXIGIRpztÂÐÌÂÂÂÂËÏÐÌËpXZËÐÍtR::IZpÂËËÐÌÂpZppZXXIRRZqtÌÒÌÐÏÐÂpI:DEDRqpËËttËÂ
+ýüúúúúúÒËtZXZptZIGGDD:DRÂÌpZpXXXEEGGRppZZZZppZRRXZtËÒúúüúüüÒÌtZZXXpppZI::RtÌÌpIGRpÂÌÐÍpIRtçííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííííívtÂpptÌúüüúÒËÂtÂÌËtpppÂtXRIRIXZpZZXRI::IZZZXZpÏúúúüúúúÌpZI::GXZtÂÐÒúÌÂËÏúúÌtptXRRpÂÂtppZXIDDDDIRtÂÂtIDEG
+úÐÌÍüýÐËÌtRRZppXRR:1:GXpÂÂtÂËÂtX:1DGIpÂZIIRIIZZXIIpÂúüüýúúüúÒËpZZppZRI:1:RptpXGDIpÌÐÌËpGIçģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģģĤvpZZÂÐúýýúÍÌÒúÒÐÍÂtttZIGIIZpptËËtXIGGIIRXZRXpËÏÒúýýúÐÌÂpZIDIXttËÒúüúÒüüúúÂZttppZpppZZZRGDDGGIRXtptpI:::
+ýüÒÐÍÌZpÌÌttÂÂÂttppZXZtÂÌËZRRZÂpRRXZZptZZZXZpXRRRZtpZptÌÐÒúúúÐtZZXpÌÐÂpRIRpttZIIGIpÌÐÂZDjððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððððçtZpÌÐÐÒüÒÂÂÒýĀĀÐÂÂtZGDGIZtÈÍËpXZZZZÂÌttÂtptÌÐÐÍÍÐÂÈÌÌÌÂttÂÂZZpZZÂÒýĀüÒÈÂÂÂÍÒÐÌtXIRZpÌÈtpIIXXGDGGZXZIGG
+ÐÈtÂÈtZtýĀÒÈZZÂÍÐÍÐÈtpppÂÂZtÍtXZppZ]tptpp]ptÂZIRIRXZp]ZÍÒÐÍÒúÐtpptÌúýüÐÂZRX]]t]IGXpÂÈÂpjììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììììçptÍÐÂtÂtptÂÍüüÌppZG::DIpÈÐÓÐÂpZXppZÂÐÐÐÍÌÂptÂÈÐÐÈÌÂÂÂÂptÂtXZppZÂÍúüÓÐÍÍÂÌÍÐÐÌÍÈZXppÈÂ]]]pZZRR:DIRZptt
+ÍÂppÍÍ]pÍÐúÐÂptÈüýĀúÍÍÍtXIZÍúüÐÐÂtp]ptttptpÂÂpNZptpptppÍüýýýýúÐÐÐÓúúüýüÓÍÂtXZt]NIINZpÂ{íîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîîjXppZZttpÂÐÓÐÍÈtNG:1:GXpttÂÂÈÂpI:IpÂÍÓüÓÂpIIX}ÐÓÐÍtp]XII]pÂÂÂÂÂÈÌÐÓÂppZtÂtpÂÂÂÂÐÐÐÍúútpÂÂp]ptZIIRRZNR
+]Z]tÐúÐÍÂp]ppppÈÓüúÐÓúÐtXGNÍüĉĉĀúÓÍÂÈÐúÐÂtootZNNZ]]ÂÂ}ÈÍÓüüúÓÐÐÓÐÐÐÓúüýüüúÐÈÂtpZ]]ttÂÒĤĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢĢvNNII]ÈÍÐúúÓÐÂXG:DGBDGNZpÈÓÓÐÈpNN]oÈÐÐÐÍoNGDXÈÐÈÂÂZIGGG]ÈÓúÓúÍÈpp]tp]]ptZN]tÂÓüĀüÓüúÈ]pÂÐÈÂ]IIGI]]NN
+ÈÂÈÍÓúúÍÂoZINZ]}ÂÈÈÈÓüúÈo\XÂÓüüýýýúÓÐÍÓÍÈ]ZtÂop]otÈÐÍÈÈÂÈÈÎÍÈÈÍÍÍÍÈÂÈÐÓÈÂÂÂÈÂ}}ÈÐÐÐÍÍĤĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĦĤu]\]pÂÓüüúÍÈÂ]NNo}ooooo}ÍÓÓÐÍÈÂ}ÂÈÈÍÍÈÂ]NGG]ÍúÍÂpNIGXoÍÓÓÐÈÂÂpN\ÂÐÍ}X]\NGI\ÂÐüýüüüúÍÂÈÈÐÍÂt\pNN]oÍÐ
+ýüÓÓüÓÓÍ]\\\N\N\N]}ÐúüýÐoo}ÂÈÂÈÓüüýüÓÎÍ}Âo\oÈ}}}ÂÈÐÓÓÐ}oo}Â}o}ÈÐÐÈÈooÂÂ}o\]]oÈÐÕüüýüçĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĞĝy}}ÂÓýĀüÕÍ}}Â}o}ÍÍÐÕÕÓÓÕÍ}}ÂÍÍÈÈ}ooÂÈÂ}\N\}ÓýýÐoII]ÈüýüÍ]NINIGoÍüýÎoo]NGI]}ÍÕüýüÓÐÍÍÎÐÍÎÈÂÍÐÈÎÍÓýĀ
+ĀĀüüÓÎÎÈ}Âo]oo}o}}ÈÍÓûüÐÈ}ÎÂo}ÈüýüüüÕÍÈÈ}o]oÂoo}}}}}ÍÍ}]\]}}Â}}ÈÎÎÂ}}}ÂÈÍÁ}}}ÍÓÕÕüýıĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠĠçÓÎÍÕĀĀýüÓÈÂÈÐÐÈÂ}ÂÕýĀýÓÈ}oÈÎÈÈoNGI]}ÈÂo}ÍÈÎÓûÎ}NN}ÐĀĉÓo]NGBGN}ÎÓÓÈo]]IINooÂÓÕýüÓÈÍÓÂ}}ÍÂÈÈÍÐÕüĀüü
+üüÿÓÁ]]}ÐÐÈo]}ÎÓÕÐÎÈÈÐÐÓÓÈoo]}ÈÕÕüÕÎÎ}ÈÈÈÈÁ}oo}ÁÈ]o}ÂÎÈ\\}ÈÓÓÈ|o}o\o}}ÁÓÓÈÁÈÁ}ÈÕüüüĀÿÈ\NN]]ooÈÓÓÓÎ}o\IN]oÎÓÓÓÈo}ÁÈÐÕûüÿüÎo]oÐüûüÿüÿýÿÿÿüÎÁ}ÁÐÓüĀÓÎÎÈoNIN]ÎÐÈ|\ooo]o\\N\ÁÈÐÕÓÎ}o]\\}ÎÓÕÕüÕûÕÎ}]o]o}}ÈÕÎ]IINÁÎûüÐÈo}ÓÓÎÐÎ}o\\oÁÓÿĀÿûÕüÕÿÿüÕÓüĀĀüÎooÈÕÕÓÈoo}ÈüýüÎ]NN}ÎÎÈÈÓüÐÈÈ}}}]\}ÓýÿÓÂo]\]}}ÓÕÍo]\NNN]o}ÂÈÓÓüüûÕÎÍo\}}}o}o]]ÈÈÎÎ
+ÕÕûÕÈo\]ÎÓÈ|\|ÎÑÓÕûÿÕÓÎÁÁÈoNN]ÈÎÓûÿûÈ}}}ÐÓÎÎ}}}|}}ÉÉÈÎÈ}}ÁÎÓÓÈ||o]N]o]ÁÓûÓÎÑÓÎÎÓûÿĀĀûÈo]\NNN]ÈÓÈ}o|}o]]oo}ÎÎÈ}]]o}ÎÓüĀüÓÑÉÁÈÓÕÓÎÕÕÑÈ}ÎüûÎÉÐÕÐÎÕüÕÓÈÁ]No}ÈÎÎÎÈÁÁ|o]\\\}ÈÈÎÎÓÓÎÈÈÁoÈÎüĀĉĀĀÿûÈ}ÈÁÈÎÐÎÉÈÈÈÁ]NN\ÈÓÎÁo]oÈÎÉÓÐ}o]\oÁÈÑÕÓÓÓÓÕÿĀüÕÓÓÕÓÈ}o]}ÎÎÎÈÁÈÈÕĀÿûÐo\\ÈÕÿüÎÓûÕÓÎÐÈ}ooÎÿÿüüÓÈÈÉÈÑÎÓÎÁ]o}|o}ÎÎÈ}]oÁûĀÿÕÎoo]ÈÉo|ÁÎÈ}o||È
+ÿÿĀüÎoN\ÎÑÉÁÁÁ}}ÎÓÓÕûûÕÓÕÓÁ\\]}ÉÑÓÎÑÎÉÁÉÕÑÉÁ}]N]}|o]oÁÉÑÑÑÓÕÕÓÓÈÈÉÁÉÁ}ÉÕÕÎÁÈÉÁÁÎÕÔÕüÕÓÉ}}}ÉÎÉÉÎÎÉ|ÁÎÎÑÑÉÎÕüÓÎÉÉÈÈÁÁÑÕüüÔÔÈ|oÉÓÈÈÎÈÉÈ}}ÎûüĀĉĀÿÓÈÁÉÎÁÁÉÉ}|ÎÎÁÎÑÓÉÁ}|\}ÎÕÎoo|ÁÓÕÿûÓÎÓÕÿĀĀÿÿÿÿüÎ}ÁÉÎÓÕüÔÑÕÕÕÓÓûüÿÕÓ}N|Á}|o\NNN]ÎüÿûÎÈÁÈÎÑûÿĀÿÓÁ]]oÁÎÓÕÕÑÉÉÁ}ÁÎÉÉ}o\N\ÁÑüĀĀüûÕÑÕûÉ|ÉÓÓÎÑÑÑÉÁÎÉÈüÿÓ}}}}ÉÉÑÓÎÎÉoNN\}ÓÓÓÎÎÈ|ÁÉÎÎÎÑÓÕÉÉÎÑ
+ĀĉĀüÉ|}o\oÁÉÉÁÁÉÓÑÎÑÔûÿüÔÑÉ|\oÁÑÑÎÑüûÑÉÑÕÉ]|}|||ÁÁ|||}ÉÑÎÎÑÎÎÎÑÕüÕÉÎÓÉÉÕûÎ|]\N|ÑÕüüÔÕüûÓÎÕÿĀüÎÊÑÓÑûÿÿüÿÿüÔÎÉÉÑÓÑÓÔÑÕûÿÿÔÓÊÎÎÎÉÁ|\NN\\|ÁÉûĀĀÿüÕÉ|}}|ÈÔÿÕÉÊÎÈÓûüÓÉÉÉ|ÎÿÿÉ|\\]ÎĀĉĀĀĀĀĀĉÿÿûÕÿÕÎÉÁÁÉÔûÿüÿÕûüüĀÿÿüÓÉÎÉ}}]NNNN]\N}ÔÿÔÁÉÉÁÁÁÉÕÿĀĀÕ}\\}ÓüÿĀÕÁ}ÉÉÑÎÑ}NGNN\oÉÕÿÿÓÎÉÑÓÔÑÎÎÎÁÁÊÎÉ}ÁÁ}ÎÓÕÔÎÁ|\ÁÑÕÿÿÔÑÑ}\\\oÉûûÉ}]|ÑûĀĀÿûÕÕûûÎÉ
+ÎÎÕÑÁ|É|NN|ÁÉÎÔûÕÎÎÉÁÁÊÔûÑÎÉÉÑÔÔÑÔÕûÔÎÎûÔÑÁÁ}o\]|ÁÉÉÉÉÊÊÎÊÊÊÉÁÁÑÑÉÉÔûÑÑûÿÔÁ|\N]ÊÔÔÔÔÕûûüÿĀĀĀÿÔÔûûÕûĀĀÿÿÿĀûÉ|}ÔÿÿÿûÑÉÉÎÔÕÔÉÁÉÊÉÉ}\NBG\ÑÕûÔÑÔûûÕÎÁÁo|ÊûÿÿûÑÑÔÕÑÕÕûÕÕÑÑÔÑÉÁ|]ÁÁÉÉÔÿĀĀĀÿÿüûÕÊ|oÉÔÿÕÔÉÉÁÑÕûÑÔÕüüÊ}|}ÎÕÑÉÉÉÁo\NN|ÕÿÿÔÑÊ|\\|ÉûÿĉÿÑ|]|ÉûÿÔÉÁÉÿÿûûûÉ]\N\]ÁÊÊÑÊ}ÁÑÎÉÁo|ÉÉÁÁÁÉÓÉÉÊÉÊÊÁÁÉÎÁÁÁ|ÁÉÑÊÔÔÎÉÁÎÊÑÎÉÁÁ|ÉÕĀĀĉĉÿÿÔÑÊÁÁ
+|||ÁÁÁÉ|NN]ÊûĀĀÿÕÑÉÁ\\|ÉÕÔÔÊÊÕûÿÿÿûÕÑÊÑÔÔÑÑÉ|o\\|ÁÑûÿÿûÊÁÁÉÊÁÁ||ÁÁÉÔÿûÕûÿûÔÁ]\|ÉÉÁÁÊÔûûÿÿĀĉĀÿûÿĉĀÿûÕûÿÿÿûÑÁ|ÉÕĀĀĀûÊÁ}ÁÉÉÉ|]||ÉÔÑ|\N]ÉÿĀĀÿÑÁÉÑÕÑÊÉ|]ÁÊÕÿĉĉĀÿûÑÑûĀĀĀÿÑÊÊÊÉ|ÁÁ|\\|ÉÕÿĀÿûÕÕÑÁ|}ÑÿÿÕÉÁo\ÁÊÊÉÕĀÿÕÊÁ}ÁÊÕÿĉĀÿÕÉ\\|ÊÿĀÿÕÑÁ\\\\|ÉûĀÿÕÉ|\|ÑÔÉÁÉÕĀĀÿüûÔÉÁ}ÁÁÁÉÉÁ}ÉÉÊÊÉ]\|ÊÊÑÑÉÔÿÿûÕÕÔÊ|||ÁÉÉÉÁÁÁÉÉÑÔÕÕÕÕûÔÉ||ÁÁÉÔûĀĉĉĀĀûÔÕÑÊ
+Á|||ÁÁÉÊÁ||ÊĀĀÿûÔÊÁÉ|ÁÑÕûÿÿÔÊÉÊÑÔÿÿÕÊÊÁÉÑÊÉÁ|||ÁÁÊÔÿĉĉĀÑÁ||ÁÉÁ|ÉÑÑÔûÿĀÿÔÔûûÑÊÊÉÊÊÁ|ÁÉÊÕÿÿÿûûĀĉĉĉĀĀûÊÊÕûÿûÊÉÑÔûÿÿÿÿûÔÑÑÑÊÉ|\\|ÁÑÔÉÁÉÕûûÿûÑÑÁÁÁÁÊÁÉ|\|ÉÔÿĀĉĀûÕÉÉÊÿĀĀûÑÊÑÑÑÁÉÉÉÁÁÁÊÉÑÔûûÔÔÑÑÉÉÑÑÊÑÊÊÊ|ÁÁÁÉÔĀÿûûûÕÕÑÔûĀÿÿÕÊÉÉÊÔÕÕÑÑÑÊ||ÁÁÁÊûûÉ||ÁÁÁÊÔÔÔûÔÕÕÑÔûÑ|ÁÑÔÑÑÊÉÊÊÑÑÊÉÁ|\|ÊÔÔÊÉÉÑÿĀÿûÔÔÊÊÉÉÑÔÔûûÔÑÔÔÊÑÕÊÉÑÑÊÉÁÉÊÊÉÑÿÿÿÿûÕÕûÕÔ
+||ÁÁÁÁÉÕûÑÊÊÔûÕÑÊÑÉÑûÿĀĀĀĉÿÔ|\|ÁÊÔÕÊÁÁÁÁÁ|||]\|ÉÊÕûÿĀĀûÑÁ|\\||ÊûĀĉĉÿÿÿûÕÔÔûĀĀÿÿĀÿÔÉÉÁÁÔÿĀÿûÔÔĀĀĀÿûÊÁÁÉÉÉÊÔÿÿÿÿÑÉÑûûÿĀĀĀûÑÑÁ|||ÉÑÊÑÕûÕÑÑÊÉÉ|||ÁÁÁ|Á||ÉÕÕûÔÔÔÊ|||ÉÑûÔÑÉÉÊÔÔÑÕÿûÿÿûÊÉÊÑÔÕÿĀĀûÔÉÉÊÔûÿÿÿÑÉÊÑÔÿĀĀĀĉĉĀÿûÔÉÊÊÑÔÔÔÊÊ||ÉÔûÕÑÉÉÊÊÉÁÁ|\\|ÉÑÔûÿûÔÊÉÁÁÁÉÁ|ÁÔÿĀĀĀÿÿûÔÕÕÊÁ\N\ÉÑÊÊÊ||ÊĀĀÿûÔÑÔÔÿÿÿĀĀĉĀÿûÕÑÑÊ|]|ÁÊÔÊÉÑÑÉÉÉÉÁÉÉÁÊÔûÿ
+|ÁÊÊÉÁÊÑûûÕûÿÿÕÉÁÊĀĀĀĀĉĉĀÿûÊÁ||ÉÕÔÊ||ÉÔÊÉ||ÁÉ||ÔĀÿÿĀĀĀÔÉÁ||\\|ÉûĉČččĉĀÿûûÿÿĀĉĉĉĉĉĀûÑÊÕÿÿĀĀĀÿûÿÿÿÿÿûÑÉÉÁÁÊÿĉĀĀûÊÊÑÔÔÑÿĀĀĉûÑÊÉÉÉÊÑÔÕĀĀĀÔÑÁ|\\|\\|É||\|ÁÑÔûûÔÉÉ\\ÁÑÑÔÕÕÔÑÑÔÔÑÊÑÕĉĉĀÑÉÉÊÊÿĉĉĉĀÿÔ|ÁÕÿĉĉĀûûûÿĀĉĉĀĉĉĉĀĉĉûÉÁ|ÊûÕÑÔÑÁÁ|ÁÊÑÔÔÔÔÉ|\|Á|\|ÉÑÕûûûûÔÊÉÊÉ|\ÁÊÔÿĉĉĉĉĀĀûûÕÊÁ||\|ÁÁ|Á|||ÉÔûûûÔÔÕÑÑÕĀĉĉĉĀÿÊÉ||\|ÁÊÉÊÊÉÔÔÉ||ÁÁÁÊÊÕûûû
+--- layer sway amp=1.2 wave=0.075 phase=5.33 r=71 c=106
+         .=_    _=.     .=_            .=_     _=_     _=.            _=.     .=_    _=. 
+|_=_'  "=QQ/   "ZQO|   |ooo"  '_=_|   'oZo|   |eae'  "=ea/   ".=_|   |\&/"  '/\//   '\&/|
+ '"'    "'"     "'"     "'"    '"'     '"'     '"'    "'"     "'"     "'"    '"'     '"' 
+--- keys
+          b      b       Ď              Ď       ď       ď              $       $      $  
+         bbb    bbb     ĎĎĎ            ĎĎĎ     ďďď     ďďď            $$$     $$$    $$$ 
+P * P  P5bbc   Pbbb@   PĎĎĎP  P * P   PĎĎĎs   PďďďP  Pjďďà   P * P   P$$$P  P.$$(   P($$8
+PB,P    P5cP    Pc5P   PIfN    P,BP    PenP   P@ßY    P5àP    P*PP   P:(G    P&(P    P(/P
+ BPP    PBP     BBP     BPP    PBP     BBP     BPP    PBP     BBP     BPP    PBP     BBP 
+                                                                                         
+--- layer sway amp=1.2 wave=0.075 phase=0.2 r=73 c=102
+  ._      _.      __               ._      _.       _.              ._       .        .          
+_=oo.   '_oo="   _oo=|   . = _   ".aa='   _aa=|   _/8/|   '__._"   |\8\|   _.0\.   "_/0\'   __=_|
+ \=/     '=="    '==/     |=|     "=='    "==/     \=/     '=="    '==/     \=/     "=='    "==/ 
+--- keys
+                                                                                                 
+  ĎĎ      ĎĎ      ĎĎ               ďď      ďď       $$              $$       g        g          
+ ĎĎĎ    P ĎĎfP    ĎĎĎP     *     P ďďßP    ďďďP    $$$(   P    P   ($$$P     gg    P gghP     * P
+PäĎfP    sĎĎN    PĎĎäP   P * P    UďďY    PďďáP   P($$E    P*,P    G$$(P   PCghP    PggQ    P,*PP
+ PnN     PnsP    PInP     P,P     P5jP    PJ5P     P&G     PBBP    P:+P     P,P     PBBP    PBBP 
+ BPP      BP      BPP     BPP      BP      BPP     BPP      BP      BPP     BPP      BP      BPP 
+--- layer sway amp=1.2 wave=0.075 phase=3.95 r=76 c=98
+._==_    ._==_    . _ _    ._=\_    ._=\_    ._=\_    . _ _    . /\_    . /\_    ._==_    . _ _    ._==_
+"=Ze"    '=Ze'    "oQ\"    '\#/'    "\#/"    '\#/'    "oQ\"    'o0Z'    "o0Z"    '=QZ'    "oQ\"    '=QZ'
+  '"       "'       '"       "'       '"       "'       '"       "'       '"       "'       '"       "' 
+--- keys
+  ďď       ďď                $$       $$       $$                gg       gg       bb                bb 
+Pďďďj    Pďďďj    P * P    P$$$.    P$$$.    P$$$.    P * P    P ggP    P ggP    Pbbb5    P * P    Pbbb5
+PUďßP    PUďßP    PP*PP    PE$(P    PE$(P    PE$(P    PP*PP    PPhCP    PPhCP    PKbcP    PP*PP    PKbcP
+ PBP      PBP      PBP      PBP      PBP      PBP      PBP      PBP      PBP      PBP      PBP      PBP 
+  PP       PP       PP       PP       PP       PP       PP       PP       PP       PP       PP       PP 
+                                                                                                        
+--- layer sway amp=1.2 wave=0.075 phase=6.19 r=78 c=94
+ _==_                _=.       _.        ._                .==.      _=.       _=_                .=_       _=. 
+"\&//     "_=.|     |\&/"    '_0Q|     '.0Q|     |_=.'    "ZQQ/     "OQO|     |OQO"    '.=_|     'ooo|     |ooo'
+ "'"       "'"       "'"      '"'       '"'       '"'      "'"       "'"       "'"      '"'       '"'       '"' 
+--- keys
+  $$                  $                                     bb        b         b                  Ď         Ď  
+ $$$$                $$$       gg        gg                bbbb      bbb       bbb                ĎĎĎ       ĎĎĎ 
+P($$(     P * P     8$$$P    P ggC     P ggP     P * P    Pcbbc     Pbbb@     @bbbP    P * P     PĎĎĎP     PĎĎØP
+ P((P      P*PP     P.(G      PACP      PAQP     PB,P      PccP      Rc5P     P5cR      P,BP      NfnP     PnfN 
+ PBP       BBP       BPP      PBP       BBP       BPP      PBP       BBP       BPP      PBP       BBP       BPP 
+                                                                                                                
+--- layer sway amp=1.2 wave=0.075 phase=3.74 r=80 c=90
+             .         _         _.                   _.        ._         _                   __         .         __ 
+"__._'     _/0\|     ._0\_     '_QQ="     ._=.|     _=QQ|     ".oo='     _=o=|     _ = .     '_aa="     _=a=|     .=aa|
+ "=='      "==/       \=/       '=="      '==/       \=/       "=='      "==/       |=|       '=="      '==/       |=| 
+--- keys
+                                                                                                                       
+             g         g         bb                   bb        ĎĎ         Ď                   ďď         ď         ďď 
+P    P      gggP       gg      P bbbP       * P      bbb5     P ĎĎĎP      ĎĎĎP       *       P ďďĐP      ďďďP      ďďďà
+ P*,P      PhgCP     PCghP      Kbb5      P,*PP     P5bbK      sĎĎn      PĎĎØP     P * P      Uďďj      PĐďßP     PàďďU
+ PBBP      PBBP       P,P       P/9P      PBBP       P+R       P:sP      PBnP       P,P       P7jP      PB5P       P5Y 
+  BP        BPP       BPP        BP        BPP       BPP        BP        BPP       BPP        BP        BPP       BPP 
+--- layer static r=59 c=85
+       __/__                                                                                                                        
+     .=xnaana_                                                                                                                      
+  __Xaaxuxnnxx/_.                                                                                                                   
+.o/nX\\oaaanXnuu=u.                                                                                                         /_      
+   ||         ||                                                                                                           /ZZ_     
+   ||         ||                                                                                                        _.=ZZZZ=__  
+   ||         ||                                                                                                         "&&&&&|    
+   |u.__.__.__u|                                                                                                          |8888'    
+  _uuuuuuuuuuuuu.                                                                                                     .__._\==/.__._
+  |eoeeeeeXXXnn|                                                                                                      "'nnnnnnnnnn"'
+  |ZQO0#0#\oeXn|                                                                                                        |uuuuuuuu|  
+  |OQQ0#0#QZeXn|                                                                                                       /xxxxxxxxx|  
+  \======/==///|                                                                                                       \zzzzzzzzzz| 
+                                                                                                                            n       
+                                                                                                                            '       
+--- keys
+         ğ                                                                                                                          
+       Ģĝğßß                                                                                                                        
+      ĦĦğïïĝï                                                                                                                       
+     Ħģģðßßíâï                                                                                                                      
+    íïïĦĦĦğğĦĦĦ                                                                                                                     
+  ââïßßĦğģððģĢĢßÚ                                                                                                                   
+ ßßĝííßßïââğíğĢĢĦģ                                                                                                          Ú       
+âÙÙñæïÙÙâßßíâðğğģğğ                                                                                                         ÚÚ      
+   ĤĤ         ĤĤ                                                                                                           ÚÚÚ      
+   ĤĤ         ĤĤ                                                                                                           ÚÚÚÚ     
+   ĤĤ         ĤĤ                                                                                                          ÚÚÚÚÚÚ    
+   ĤĤ         ĤĤ                                                                                                        ÚÚÚÚÚÚÚÚÚÚ  
+   ĤĤ         ĤĤ                                                                                                         c______    
+   ĤĤ         ĤĤ                                                                                                          ######    
+   ĤĤ         ĤĤ                                                                                                          ######    
+   ĤĤĆĆĆĆĆĆĆĆĆĤĤ                                                                                                          #####     
+   ĤġĆĆĆĆĆĆĆĆĆġĤ                                                                                                           ä3el     
+  ąăĂĆĆĆĆĆĆĆĆĆĂăĆ                                                                                                     ññĂąąąąąąąąĄññ
+  êóóĆĆĆĆĆĆĆĆĆĂă                                                                                                      ññąąąąąąąąąĂññ
+  ääeeehhhééêêĄĄ                                                                                                        ąąąąąąąąąą  
+  êääee333ääêĄĄĄ                                                                                                        ąąąąąąąąąą  
+  ee3e33333ääêêĄ                                                                                                        ĆĆĆĆĆĆĆĆĆĆ  
+  ee3e33333ääêêĄ                                                                                                       ĆĆĆĆĆĆĆĆĆĆĆ  
+  ääeee333eääêĄĄ                                                                                                       ĆĆĆĆĆĆĆĆĆĆĆ  
+  eäe33''3eeäêêĄ                                                                                                       ĆĆĆĆĆĆĆĆĆĆĆĆ 
+  eäe33''3eeäêêĄ                                                                                                       ĆĆĆĆĂĭĂĆĆĆĆĆ 
+                                                                                                                            ñ       
+                                                                                                                            ñ       
+                                                                                                                            ñ       
+                                                                                                                                    
+--- layer sway foliage=leaf amp=2.13 phase=3.22 r=46 c=0
+   _\|v/=//\__                  
+_.=&|\///%|aoe\\.               
+&&%&&%%%&%QQoeuu|:              
+/n|&//=|\//i|/|/:~|n.__         
+||&||/||e/xX|/::|ui|/=ao\|_     
+&&//||=/|ni/||~iv=;||O|/v|'.    
+////;//#|+||||:::=/|0//vc=+'    
+//+;|||/:/|=/:::+|/Z//ixu||'    
+iz\;+==~|xzi=//nvX//+=z/,'',_   
+=+|n|',;|nvcznn/~=:'';+','/|u|_ 
+|~i/,''|v+i=~+++=i~,'''''/vi::''
+\c~,''~=;/z\~izv|':''+;|zxzv|'''
+===cx|,://Xnn|icx||''';i~==,''':
+ee|z/''|/e//',|v/:'''/z+~=~;''''
+|/ii,'||X|/'''i:'''/|n||'',''''"
+:;~:'''';c+'''''''||//''',~'"'  
+'''"'''|/||''''"'"'"'''''"      
+"      |xx\|                    
+       |nn||                    
+       |nn||                    
+       |nn||                    
+       |nu||                    
+      ||nu||                    
+      ||nx||                    
+      |nnz||                    
+     _|nnvc|                    
+     ||nuv|:                    
+     '+ii+:'                    
+       "'"                      
+--- keys
+    )OÆþHOA)                    
+   %AĉĸÆÆþHÃİİ                  
+  %%HĴĸþÀ)AÆÀÀÃþ                
+A%%%)ÀÀA%)ÆOHÀþċİ               
+%%%%%)%%%)ÀHOÃččİŀ              
+%))%%)AA%%)AOOÃÃķŀ              
+AOH%%OþÆ))ÆİćHÃĸŀľķþ            
+Àĉ)%HİľčHÀĺķÃOĺŀŀĸČÃČķĉ         
+ķO%)ÃĻŀÆHÃþOHčŀŀĻĉċĉùÀÃOċĉ      
+Æ%%AÆŀĴOþĉċþČŀŀĿČÃĸČÀOÀOþþŀ     
+)%%)þĸİĸĴĉķċĉĻĿĴÆČĿċOHOþċķŃ     
+%%%AþĻŀķOÀčOHĴķİĻĿľčHHùķİŁŃŃ    
+HOÀċĻŀĉ)AĴĴAHĻŀŀŀİĻþAHċċķŁľŃ    
+OÆĴŀŀþ%AĴĿÆ)OľŀŀŀĻĴHAÀĴċČċĴŃ    
+ÆĴĿŀč)AķŀķÀAÆŀŀŀŀķÀAÃĴĻĉÆþľŃ    
+ČČĴĻÆAÆŀŀľĺĉĻŀŀŀĴùÀÀĀİċþĉķŃŃ    
+İÆİĻľĉĸŀŀŀŀŀŀŀĺþĉÆÀþčİĉĴŀŃŃŃ    
+İĴłĿĴĺłķÃHOĉċÆHÃČÃþķŀĻčŁŃŃŃŀĺ   
+ŁŀčÃĉłŁĸĴOĉĴĉÃÃċĸčĻŃŃĻİŃŃŃŀċþù  
+ċčÆþĻłłłĻċķİċþþİľľŁŃłľĿŃŀŃĸþþċĻ 
+OĸķľŁłłłþčČČĴċČĸĻĴİľŁŃŃŁŁŃİċĿŁňŉ
+ĴŀččŀłłľĸŃķŀŃŃŃĸČİŁŃŃŃŃŃŃĻĉĸĿľňŉ
+łİĴŀłłłĸŁŀİĿŃłİþčłŃŃŃĿĻľĴþċİİņŉŉ
+ľİłłłłĴİĸĴþķĴĀþķŃŃĻņņİľİÆĀĉĉľŉŉŃ
+ĺĻłłĻČĻŀľċÆĉÃÆİİĉÆĸņņŁłčķĻķŀŉŉŉŀ
+ĸčċÆOĺņľİþÃÀþĴķČþĉĿņņņķĸľİĴŁňŉŇľ
+ÃHÃĉİņłĴĀÃOČŃŃķČċĺņņņľčķİĉĴĸľňňŉ
+OÆķčĸņŁċÀOĉŃņľčċŁņņņņķþĸłŃņŀňŉŉŉ
+ÀĻĴčŁŃĺÆOþŀņņłČĸņņņņĸÆþņŉŉŁŇŉŉŉŉ
+ĉŁİĸŀłĺĉĉķņņņŃķŃņņņŁÃÃĺŉŉŇŁŉŉŉŉ 
+ŀŀķĺŀņłŁŁĻĻņņņņņņņņĉÆĴŉŉŉŇľŃŉŉ  
+ľĻŁņņņņņķþİņņņņņņņĻþĸňŉŉŉľķŇ    
+ňŇņņņņņŃþÆľņņņņņņŃĸłŉŉŉŉňĻ      
+Ńň  ņņņłċķņŃņņ      ŉŉŉŉ        
+Ń      ĽĪĪĩń                    
+       ĪññĩĽ                    
+       ĪññĩĽ                    
+       ĪññĩĽ                    
+       ĪññĩĽ                    
+       ĪññĩĽ                    
+       ĪññĩĽ                    
+       ĪñĤĩĽ                    
+       ĦñĤĩĽ                    
+       ĦñĤĩĽ                    
+      ĽĦñĤĩĽ                    
+      ĽĤñĤĩĽ                    
+      ĽĤñĦĩń                    
+      ĪĤñĦĩń                    
+      ĪññĦĩń                    
+      Īññĩĩń                    
+      ĩññĩĩń                    
+     ńĦññĩĪń                    
+     ĽĦññĩĪń                    
+     ĽĩĤĦĩĽń                    
+     ńĪĩĩĩńń                    
+      ńĽĽńń                     
+       ńńń                      
+                                
+--- layer sway amp=2.27 phase=5.38 r=51 c=211
+                  __.__.__         
+       .==\\//==.=88/0%%&8|        
+     _/88|Z/8/Z\=8||e|8||/|\_      
+     |8&##88/O%/||88&Q&8|OQ0oQ_    
+     |08%8&/=\/e|8|/\|8///zic=+    
+  _==08%8///xni||/||||/|||/\=/|c_  
+_=e|&/==///vxxan|/|u/=/az|||vnu||, 
+||%&/||i|Z|+\nx/\=oo|/\/|=vvxcc~:,;
+|//aX|#||||~~||||=|=/;~=~=z|,|X|+cu
+\/||#///|#|=/\/=|Z|/+|n||~;~|n//,:,
+'||%/|i|e/|/8|||euu|+==;~;/v|,,,,, 
+  \=/ciX/||=//:||8||:::+iix/,:;:"  
+   "':\v/:\=/::|\/|::;;~+:,,,"'    
+       '"'     '\xx\|   "'"        
+                 |a||              
+                 |a||              
+                 |a||              
+                _|a||              
+                |an||              
+                |au||              
+               ||a||;              
+               |\n||               
+               "=i+"               
+--- keys
+                                   
+                  !!!!!2òØ         
+        2!!fò`!! !!!!22`f22        
+       2!!2Ø`!22!!!!`Øf222ò        
+      2!2`òf!2f3!2!fīò`2fòĨī       
+     Ø2!22`2!ff!22`f`2!2ffØļī      
+     f22``2!2```Ø`2!!222`fØffØ     
+     22```22`Ø`īò2!`fò22ff2`Ø2ò    
+     2`2`2`ØØf2ī2!`īļf!2fØØīĨīļ    
+     Ø`22222f```!!`òf22`Ĩļļļļļī    
+   2`f222!2Øòfī``2fīīf2fļļīòļĨòļ   
+  2f2`2`2`ĨļīīīīØ2Ĩļī`fīļļffī`ĨĨī  
+ `Ø`2ØfffĨļļīīòĨf`òòĨØĨīļīfØĨĨĨīļń 
+òòØ`2fØØØfØòòØØØØfØĨØff`òòffīØòīńń 
+Ĩf`22ØļļòfòīĨØØīòòf``ĨØfīīòīòĨĨļńńń
+ò````ĨòĨØØĨļīīļĨ`ØòòĨļīļļļļĨĨļļļńńļ
+f`ffòØ2`Øòīļļļò`òļļòòļļļļļĨĨńńĨĨńļĨ
+`fòĨò`f`ĨĨīļļĨ`ØļīØ`ļńļīļīĨīńĨØòīĨò
+`ØòØ`ØØØīfØīĨļīīĨØfīńīĨĨīīļļļØòļńńń
+ØīĨ``òĨīò2òĨ``òīØfīļīĨòòļńńļļīńńńńń
+ńļØ2`ĨīīfØīØ2fīĨ`òļĨīīĨļńńńīńńńńńń 
+ Ĩ``ØĨīĨòļò22`ĨĨĨòØīńļńńīļīĨńńńńńń 
+  ĨòòĨīòòò`2`ĨńļØ2fļńńńļĨļØļńńńńń  
+  ĨòĨļīòīīf`òńńļf2òńńńńļļĨļńńļļń   
+   ļńńļĨńńĨòļńńī`fļńńļļļīļńńńńń    
+     ńīīńńļļńńńĨØīńńńńńīļńńńń      
+       ńńń     ńīīīĽń   ńńń        
+                ĽĜĜħń              
+                 Ĝáħń              
+                 ħáħĽ              
+                 ħáħĽ              
+                 ħáħĽ              
+                 ħáħĽ              
+                 ĜáħĽ              
+                 ĜáħĽ              
+                ĪĜĜħĽ              
+                ĩáĜħń              
+                ĪáĜħń              
+                ħáĜħń              
+                ĜáħĪń              
+               ĪĜáħĪń              
+               ĪĜáħĪń              
+               ĪááħĽ               
+               ĪħħħĽ               
+               ĽĩħĪń               
+                ńńń                
+--- layer sway foliage=leaf amp=2.13 phase=0.57 r=44 c=283
+                     .__\\=//_.      
+                  _\=//&/X/&|||=.    
+                 _0#%&&||||&&||:/u.  
+                |||%OO0/Xo|%/|;|/u/_ 
+          _._=\\v|#Q0///z|o//c+|e|,;/
+       .\/OZZ0|aQO\%||:||0/|:zi~~:;/|
+      /||XXu|0OonnXu//i|e|;/=xz/enxa/
+     /||nee/0/ea|c|e|;||u\|#0////:|xz
+     |ZO0ZZ#/=Z|va//;+=c+~====,,///||
+     \=//\\//~|na/:+v=+c+::::,,||ex\|
+      =:'/i~//||/;ii+~:,+i\;~i=x=vz//
+    .=n//QQX0|/:ii;':''''||||~c//;;,'
+  _/eXXXe//==/;'';;::'''/a/ii:;',=i'|
+_zzXe//'~=''':''';,''///e/,|zcx|::'';
+|cvu/||uxn|+~~:++:,|//o|/',=v=~,,':||
+'aX//=c;~+~=v+=i;+//X///''/z|,|z|''''
+ \/::=;''||x|'':||X///''//z/~c+''''''
+  ''';;,++,''''=~x/''''||u|''''''''||
+    "'"''''''':'''"+'''|v|''''''"'"''
+                      '"+/x\|        
+                        ||n|=:       
+                        |nnvi:       
+                        |nnvi:       
+                        |nuv=:       
+                       ||nu|+:       
+                       ||nxv+:       
+                       |nnx|;'       
+                      _|nnz||        
+                      ||nnvv|        
+                      |\xxv/:        
+                      ":~+;:"        
+--- keys
+                        )ÃĻĸH        
+                     þÆ)AþþA%QĻ      
+                   )HÀH%HÆA%)Æķķ     
+                  %HOH)%OÃ))AÀċķĺ    
+                  AH)%%)ÆćA%)HùľčĊ   
+                 AA%%%%HċćA%%HĸŀÃÆĊ  
+                HH)%)AAOþQA)AĴŀĺÆČÆ  
+                ĴĊ))ÀHAOOOÀ)QľĻķćÃċľ 
+             AAAĿÆ)HH)HÃþþHHùČĴĸOćŀĸć
+          þOAAAÀÀAAA%AćĸİÆÀČĸİĺćÀľŀŀķ
+        ÆÆQAAAOÃAHA%%ÆŀĻÆHOČŀİčķĻŀŀŀÃ
+       QÀOHÆÀAÃÀHH))HĺŀĊH)ÀĻŀþĸŀĻľĻčQ
+      HAÀÆÆĴOHÀOOHHùčĺČÀHÃĻŀċĊŀķÃÃÀOć
+      AAÆÆÀÀAAAÀČİČþHþķİÃĴľþ^ùÀHHþķÆþ
+     HAOþÀQAAAQÆĊķþHOĸŀþþĴÀAA)AOþĿľþù
+     AHÆÆÀÃHAÃÆOÃĊþÆĺŀİÀþÀAAAÃĴĴľŀĺćČ
+     OOHAHOAHÆHOĊùÃċŀĻİčĴĴķČĴŀŀŀŀľÆQč
+     QHAAOHAHÆOĊčHČĺĸĴĺİĻŀŀŀŀŀŀŀŀÃHÃù
+     OÃÀćĊHAÃķċČÀOĺĴĊİčÆİĿŀŀŀŀŀŀÆHÆćQ
+     þÀÃĴĊÆćĿłþOÆľŃľĴĺŀĿŀŀŀľŀŀŀĴOùčùÆ
+      čĻłĿĻŀłċHÃľŃľķĸĸľŁĿĴİĻĻİķčþčĊčĻ
+      ľŃłķćķćAOľłķćİķĻŃŃİĴĻľĸİĴþĊċČĴŁ
+     İùķþOH÷AAİŀčćķŃłŃŃŃŁŃÆćĸķċùĿĸĸŀņ
+    þþÀ^AAAÀAQľľĸľŃŃĺłŃŃŃČQOčŀİķņŃŀŃņ
+   ÃÀÀÀHAHÆþÃİłŃŃŃŃĻĺŃŃŃŃÃÆİĻņľłņŀİŀĻ
+  ċÆÀÆÆČĊķłĸĺĺĺŃŃĸķłŃŃŃŃċÀČķċĻĻŃŀČĴņİ
+ ćčÆÀÆĸňŁłŃŃŁĺŁŃŃķŀŃŃŃŃĴOÆŀčþĴķŃĺĺłņł
+čĊùÀÀčŇņĴċŃŃŃŃŃŃŃŃŃŃŃĿċOÃľłċččOİņņņņĸ
+İčİćþľņċþÃþĺŁŃŃŃŃŃŃłĴÀOOčŇĿĴččČŀŇŇłčÃ
+İčĊÆÆľČÃċĊČĸĴčĻčċĺŀĺÆQOÀľŇŃķČĿņŃľņĻĴċ
+ČÃÀÀùčùķľĴķķİĺĴùķĻĻİÀÀÆĊŃŇŁčĴŇŀČķŃŃŇŃ
+ ÀùİĿĸľņĸĺłİċķķŀŃķķČþČčķŃŀčþĸĻþćĿņŇŇŇ
+ þĴĿŃķľņŀņķÃİŃłłķùþÆĊķľņŁİþİĻćĊĿŇŇŇŇŇ
+ ĴĺĿĻİĻňŇķÆčŇňňľčÀÀþķŃŇŃĴùİŁĺĺņŇŇŇŇŇł
+  ĺŃŃĻľŃĺČĺňňňňĺĴþČŁŇŇņĺČùĸņŇŇŇŇŇŇņŇċ
+   ňŇĻľĿķŁňňňňŀİŀČŀņŁŇŇłĊþľŇŇŇŇņŇŇŇĸċ
+    ŇŀłŃņňňňňłķŃňňŃĴŀŇŇŀćİŇŇŇŇņŇŇŇĿŃň
+        ňňňňňŃňňňň ĻŇŇŇķĴņŇŇŇŇņ    ŉŉ
+                      ŇĺŀĽĩĽĽ        
+                        ĪññĩĽ        
+                        ĪññĩĽń       
+                        ĪññĩĪń       
+                        ĪññĩĪń       
+                        ĪññĩĪń       
+                        ĪññĩĪń       
+                        ĩññĩĪń       
+                        ĦñğĩĪń       
+                        ĦñĤĩĽń       
+                       ĽĦñĤĩĽń       
+                       ĽĤñĤĩĽń       
+                       ĽĤñĤĩĽń       
+                       ĽĤñĦĩĽń       
+                       ĪññĦĩĽń       
+                       ĪññĦĩń        
+                       ĩññĩĩń        
+                      ńĦññĩĩń        
+                      ĽĤññĩĩń        
+                      ĽĤññĩĩń        
+                      ĽĦñĤĩĩń        
+                      ńĩĩĩĩĽń        
+                      ńńĽĪĽńń        
+                       ńńńńń         
+--- layer static r=74 c=0
+_.     .__     _.     ._     __.     ._     __     _._     __     _.     .__     _.                                                                                                                                                                                                                                             
+ZZZ.__.ZZZ__._ZZZ_.__.ZZZ__._ZZZ_.__ZZZ.__._ZZZ_.__ZZZ.__.ZZZ__.__ZZZ.__.ZZZ__._ZZ|                                                                                                                                                                                                                                             
+o|     |o|     ||     ||     |o|     ||     ||     |o|     ||     ||     |o|     ||                                                                                                                                                                                                                                             
+ooo'"'"ooo"'"'ooo'"'"'ooo'"'"ooo"'"'ooo'"'"'ooo'"'"ooo"'"'ooo'"'"'ooo'"'"ooo"'"'oe|                                                                                                                                                                                                                                             
+=/     \=/     \/     \/     \=/     \/     \/     \=/     \/     \/     \=/     \/                                                                                                                                                                                                                                             
+                                                                                                                                                                                                                                                                                                                                
+                                                                                                                                                                                                                                                                                                                                
+                                                                                                                                                                                                                                                                                                                                
+                                                                                                                               _.   __.__.__._                                                                                                                                                                                  
+=======================================_.__.__.__.__.__.__.__.                                      .__.__.__.__.==/===========Q0=\=eZOOOOeeoO=========\\========//.__.__.__.__._            _.__.__.__.__.===============//==_.__.__.__.__.__._============/====================/._===========================//====\======/===
+eoooooooooeoZZZOQOZoeeoZQOOOZOQOOoooOOOQQQQOOZZZOZoZOQQ00QOZoe============\=========\\=========\====eaaeoZOQQ0#QOOZOQOOOZZOZOQ0QQOZeeeoeeeoZZOZZZeooooOOOOOoooooooZQ##000Q0Q00QQQ=====/=\\===ZZOQQQOOOZZoeeoeaeoOQ0000QoeeZQ000#QOZZoooaaeZQQ0QOZZooZOZOQOOoeeeZOOZZZO000QOZoaaeoZoZQQQOZaaeoZOZZZZOOoeooOQQQOOooeeeZOQOoeeeeooe
+ooeZOOOZoZZZZZZoZOOoan||QOeaaaeeeeoZOQQQQOZOOO0QOOZZZZZZoeeaaaeoOOQ0QQ0#0QQQZZZOQ000OoeeeaeZOZoaaeZOOZeeOQQOZZZoooeaaoOQOOOZeaoOQQQZZoeaXXaaZOOZeeoZOOZooO0QOZooZOZOOOO00QOOQQOOOQZOQZeeeZZQQOoeeeeaeeaaeaaeaaooooeeooooooeeaaeaaaeoZOOZoeaaaeZOOoaXeZOOZooZZoooOQ0QQOZooZZeXn|OQOeaeeeZOOZooeeeZOOOQZaaeZoeoZoeaXaoZoooZZOOQQOZ
+eeeeeeaXeoeooZZoeaaaaaaaaaoZZOOZoeaeZOOeaX|QQQZoooeeaaXeOQZaXaoOQQQOZZOOZeeoooZQ0QOZOZoeoOZoooooeeoZZZOQQQOZeeeoZOQQQZoooZZOZZoeoZZOQQZooeeoeeooeeooZooeeaaaeeXXaZOOOOZoaaeeeZZoeooeaXXXaeeaeZZOOOZeXXaoZOoXXoOQOOZoaXXXnXaZQOZoeooZZZZZZZZZeoZZZooeeZOoaXXXXaoZZZZZZoeeeZZenXoOOZeXaXeoZOQQQOZZoeoeaXnXeZOOZoaaXaeZQOoeeeooeXae
+aeeooooennXaeeeaXnnaoZoooeeeooeeeooOOOoeeaeZOOZZoeXXXeoZOQQQOQQOoeaaaaaeoooooee==aaaaXnXeooeaXXaaXnnXaeZZZZoeXnXXaoO0OZoZZOoeXXXXXeOOZeeoeaXnnXXaeeaaaooeeeaXaaeZZoa=XXXnXeZQOZoooeeaaaXXXnXaeZZo/nuxuaoZZoeeoZZeaaaaaaXuneoZOOOZoeeeoea/=\eoZZZoeXuun=aaXXaaeoZZOOZenXXnXanuu|ZOZeXnnXnXaaaoooeaXnnnnnnaaeaXXXaeoZQQZeXXXaeaXuu
+--- keys
+                                                                                                                                                                                                                                                                                                                                
+dd     ddd     dd     dd     ddd     dd     dd     ddd     dd     dd     ddd     dd                                                                                                                                                                                                                                             
+×××    ×××    ×××     ×××    ×××    ×××     ×××    ×××    ×××     ×××    ×××    ×××                                                                                                                                                                                                                                             
+×××××××××××××××××××××××××××××××××××××××××××××××××××××××××××××××××××××××××××××××××××                                                                                                                                                                                                                                             
+ÛÛ     ÛÛÛ     ÛÛ     ÛÛ     ÛÛÛ     ÛÛ     ÛÛ     ÛÛÛ     ÛÛ     ÛÛ     ÛÛÛ     ÛÛ                                                                                                                                                                                                                                             
+àà     ààà     àà     àà     ààà     àà     àà     ààà     àà     àà     ààà     àà                                                                                                                                                                                                                                             
+×××××××××××××××××××××××××××××××××××××××××××××××××××××××××××××××××××××××××××××××××àá                                                                                                                                                                                                                                             
+ááÛ    àáà    Ûáá     ááÛ    àáà    Ûáá     ááÛ    àáà    Ûáá     ááÛ    àáà    Ûáë                                                                                                                                                                                                                                             
+ññ     ñññ     ññ     ññ     ñññ     ññ     ññ     ñññ     ññ     ññ     ñññ     ññ                                                                                                                                                                                                                                             
+ññ     ñññ     ññ     ññ     ñññ     ññ     ññ     ñññ     ññ     ññ     ñññ     ññ                                                                                                                                                                                                                                             
+                                                                                                                                                                                                                                                                                                                                
+                                                                                                                                                                                                                                                                                                                                
+                                                                                                                                                                                                                                                                                                                                
+                                                                                                                                                                                                                                                                                                                                
+                                                                                                                                                                                                                                                                                                                                
+                                                                                                                                                                                                                                                                                                                                
+                                                                                                                                                                                                                                                                                                                                
+                                                                                                                               .+   ???6??LL6+                                                                                                                                                                                  
+6.&*6.06***..60+8?.*666VL66<??VVV<6*..6                                                                          L<*&+6+..*+6<L6+*?WL?6666wyV?60??.+&***6VvvLF6+FL6                                        VLL?LVLLLFFLrVL?&&*                  LL6..6?rxV?6.**066?LF66????WL?FWV?  6??+***+**6?L?ryrLL?Lw{yV?W6++*&&+??666.*&&&
+06???L0++0+.660++*&*+.?VWFF?6FVL?VL..+.*&6VrWwWVL?.**+++*+..++                                      ?VWL?*&&&*6?666*&*+*+6??006*+?r{yV?66LrWW?++*0+&&&*+LWw{wLVwW?+*&&&6LWwrW.&*+            *&&&&&.66?VwV??6?VyywWLFLWyxWL0***&*+6LxWW{{W<+**.<???Lry{{wLF<*&*6?6?rV0*&.?6WVLLwwF.0.***.6<6+?Vx{y{Ï{xVVwwVFryÏW6&&*&&+,.00??+.6
+WV[V[xWL?LwwVLF0,0FVwWL?6<<6?60<FVrV?6<+*.66?VVLFLL?6+****6?VrxwVF<.*..*&&6VLrV.*&&&.LrL60060*&*.0?WyÏ{rV?6.+*+<00?6.6<<LL?<0,,00<WyyWLW[VVLL??L?VFFVVL?<?FVLVW[WV?.&&&&0?60.*..66***++&&.LWV?6+**+66<???LV[WwwV?6,60+.FyyV,&&&&*66?VWwÒÏy?+***,<VVLFFVF?<<?LW[F6<LLF?*&+0??L{wWVLL<+**<Lwr[LF?VwrVVVWVVLL?,<VW[VVL?6<+6LWWwyVVL
+xw[LFFL[wx[LFLF?<<F[x{xF00<?F<<00VVV?<006++66<6<<LVL<6600<6?WxyyL6+*.66.**.?VL<0+&&&*Fyywr?0+++<V[w[wwwwVL6<<*&*??L?6<???<?LF<+,00?LVwwwxzw??<FLVxxx[V66F06L[VLVVVV,&*0+****+.6+****06+&&.<?6?LL???F<?LLwzyVwÒzV?,**&*<[VL?<<6,+<LVVLFLVw[F<60?LLFVxV<<,,6Fwz{yL<<???<0+*,<FVwÏzLF[L6666L{{yxF0?<60,0LxwW6*,0,,?VxzÏ[F0?Vww[VVwy
+V[xL10<VVVVVLFML1,0VÏúz<*<[zzÏxMVVF?<<<0**0<<0*,<?F<<F?6L[Wwy{wL<0**60*&&*0?LL?0+***0Vyww[VF<<FV[wL<?F[w?<<<?6<F[V[xz[0+11<F[xV,*,<MVVwwzÏ{zM<DL[wVF<?LLM0*,<?VVLFF?1<0&**0<,0<660<0,?LLL6000FVxwV[{[Lww[zwVx{x[[V[VLLFVVV[xywwz{zwVF<?VwxzzxL<<?L{Òz[D1<FF<<V[M<,,000FF<LVxÏÒ[10<w[LV[M?FLFLww[?10,*<x{xFL[F<FVxÏzw[x[M<<?<0,1F
+VV[<1<FFF<FFM<F[[MFMwÏz<0<w{ÏxwzÌ{wD,,,0<M[D?F,,F<FV[VV[wxzz{ywVF<?,*00*,?,,?FFL<,**<[[[x{xVFLzúÏwF<<Lzx<,,1Lw[[[[xzwVD<F<1VzÏ[<110<FFwÏÒÏzËM1<Vwx[VFFFVV<0<DL[V<1<?<1<<00<F00<F<1LL6VyÏÒx[0+1LVVwxxxzÒÏxz{ÏÏ[LLM[wxxzxw[[wxzzxxzxx[F00FLVwz{zV1<VxzV<<FM[w[MVVMF,,00FV[wMFwÏúxF11[ÏÏÏxF1<DVVw[[[MFF<[{xwM[w[MwËÌÒzMDD[[FF<<,,1M
+[w[M[wxx[XXFMDFM[wwxzÏÏxxË[MXD<<MxÌxF,0VÏzL0,<MVFLxxw[x[F<LzÒ{[<000<F?10MxVDFF1**,11<F[w[FLMLVVwx[F11<D<10<F[x[F11<FDFMMXM<<FM[[MFF<1<XX[w[FMMF[zzwD<FMwzzwX[VÏÌX<0111FFVVwx[DDVMLLVxÏÒxw[x[FFFDF1FxÏÏzwMM[Ò{[10DFFMzúÒzÌÌzM,<MxzxMFDDDDLMFVzwF<F[wxwF,DzÏÌÌËxMFF11FMVX[VD<[ÒÏwD1F[ÏÏÒxM1,,0<<DFX[[[xÒúÏwM<1<MxÌúËwF1DF[z[MM[zXM
+[xxzwwÏúz[w[XXG[ËÒúÌz[wÏÌzG<<0<M[wzwXFMxËÒX0,,FwxxwxËúúw,,MzÏwF1111<FFMFF[zzxwV<,1FVFMV[V1<VVVV[wx[VVM0*,0<Vxx[[[M,**DXwXMGDDDMwwGD1,,GMX[[zËx[[XMMwwxXwwÏÏÒÌxÒÏÏ[DD11MxúÒzxwVF[xxwwÒ{ÏÒzxwÌÏ[D01F[wzÏxM1,FËÏ[D1<1D[xzÌÒýüËD,<<<FMMMFFFMMFDFXMXXMFM[wXD[ÏÏÏúÏxXGDMXFMXzÌË[XËúÌXD<MzËxzww[D1,,FMX[w[xËÒÒÏ[F1<X[zxËÏwD1<wz[x[XzúÏË
+w[XX[[[ËúúÒÌp[[xËÌúÏ[X[X[www[MMXwX[MDD[wwË[<,0D[[xËúÏ[[M<0,<MD<DM[xzxxx[MVMMXX[xxM[w[zÒÌxXM[xÏÏxwÌÒÒÏwM<DFFXwxÏúÒzG,,GXXMGDMxÏËËËz[D1G[XXËËÏÒÏÌÌx[[ËËz[wzÌËÏÒÌÏzMGGwËwwÌÒÒzD,<MwxXXwxzzúúÏÒúËXMX[xÌúýýÒ[MGM[wXG<GX[zÌxwËýú[DD<11DMxxXX[xÏúÌ[[XMX[wÏüúÒÏËËÒÒËxwGGMGGXwËÏÏúÒÌÒüÒX11D[ÒÒÏËÌËx[XMX[xÏÒÒÏÒúúÒxxxxÌÒÒx[[M<,<[ËÒÏ[[wÒúý
+ËËÂMGXX[ÒÒÂËtËÂÏúüúËXDDGXpxxXxËxxwG11<Xxzx[XDGMDGwÏÏÌ[MI1,1,,,,1MxËÌÏÏÒËw[[w[wËüýýúÒÒúúÌw[wwÌÒËËÌÏúüúÌxXMMGMxüüÏÌËËD,,1MIDDXtÌúúÒÒËG<Dtpp]pËüüúÍtËËÏÂxXM[XXÂËËt[DDXÏúýýúúË[D1DMDMXw[ËÏËzÌúúxËwDDXýĀýĀüxMMXxzx[M[ÌúúÌzËÒúüúËp[GDIX[X[w[pÏýĉýzGD1<IpÒýĀýúÂpËËËËtpMG1,DxýúÌÒÏËýĉĀÒXDMxúýýüýúÏÒúz[XxËÒýĀúÏúÒËËtËÏÒÍtpXD,1XpÍÒÍÍËÒÒýü
+--- layer flow speed=2.67 mirror=1 phase=3.92 r=82 c=165
+                       .__._  __.__.__.__.__._                  
+      _.__._vzxxzxuunnnnnnunn=nnnXXXnuu==Xnu====xxxxzz_.__.     
+ __vvzzzzzzzxunXXnnnXXXXnnnXXXXaaXnnXX|000QQQQ||unnuxzzvvvzvi=_ 
+=cvvvvzzzzxuunnnuunnn|0QQQQQ00||nnnnnnnnnnnuuuuuunnuzxxxxzvcici"
+ '~+=icccvzzzzzzzxuuuu====x===nnXXaXXXXaXxzzzzzznXXnnX==\/++"'  
+     "'"'"+~++=icciicciiicvccvvznnnnnXXX|/+=====|"'"'"'"'       
+--- keys
+                                                                
+                       ĲĲĲĲĲ  ĲĲĲĆĆĆĆĆĲĲĲĆĆĲĲĲ                  
+            ĲĲĆĲĲĲĆĆĆĆąąąąĆĆąąĆĆąąąąąĆĆĆąąąĆĆĆĆĆĆĆĲĲĲĲ          
+      ĲĲĲĲĲĲĲĆĆĆĆąąąąąąąąąąąąąąąąąąąąąąąąąąąąĆĆĆĆĆĆĆĆĆĲĲĲĹĹ     
+   ĲĲĲĲĆĆĆĲĲĆĆąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąąĆĆĆąąąĆĆĆĲĲĲĲĲĹĹ  
+ ĹĲĲĲĲĆĆĲĲĲĆĆąąąąąąąąąąąąąąąąąąąąąąąąąg!!!!!!!!ôĆąąĆĆĆĲĲĲĆĆĲĲĹĹ 
+ĹĲĲĲĲĲĲĲĲĲĆĆąąąąąĆąąąôgggggggggąąąąąąąąąąąąąąĆĆĆĆąąĆĆĆĆĆĆĆĆĲĲĲĲĹ
+ĹĲĲĲĲĲĲĲĲĲĆĆąąąĆĆĆąąąąôôôôôôôôôąąąąąąąąąąąĆĆĆĆĆĆĆąąĆĆĆĆĆĆĲĲĲĹĲĹ 
+ ĹĹĹĹĲĲĲĲĲĆĆĆĆĆĆĆĆąąąąąąĆĆĆąąąąąĆĆąĆĆĆĆĆąĆĆĆĆĆĆĆĆąĆĆĆĆĆĆĲĲĹĹĹĹ  
+  ĹĹĹĹĹĹĹĲĲĲĲĲĲĲĲĆĆĆĆĆĆĆĆĆĆĆĆĆąąôôôôôôôôôĲĲĲĲĲĲĲąôôèèôôéõĲĹĹ    
+     ĹĹĹĹĹĹĹĹĹĲĲĲĲĲĲĲĲĲĲĲĲĲĲĲĲĆąhhhhhhhhkĲĲĲĲĲĲĲlhhhhh!!!       
+          ĹĹĹĹĹĹĹĹĹĹĹĹĹĹĹĹĲĹĹĲĲĹĹĹĹĹĹĹĹĹĹĹĹĹĹĹĹĹĹ               
+--- layer static r=82 c=203
+                   __.__.__.__.
+            __.aaaaa===='"'"   
+    .__.nnnn===="'"'           
+'"'"'"'"'"'"                   
+--- keys
+                               
+                   ÛÛÛÛÛÛÛÛÛÛÛÛ
+               ààààààààààààà   
+            áááááááááááá       
+        ñëëëëëëëëëëë           
+    ññññññññññññ               
+ĤĤĤĤĤĤĤĤĤĤĤĤ                   
+                               
+--- layer static n=5 i=0 fps=2 x=105 span=11 phase=4.64 r=82 c=105
+ _.        
+|88=.__  _|
+ |888///// 
+ "==///\'  
+    \'     
+--- keys
+           
+ ÖÖ        
+!!!!      '
+b!!!!!3  ''
+ !!!!"3ä'' 
+ !!!"3äê'' 
+ 3''3êĄįä  
+  ĄĄĮįĵĵ   
+    Ùã     
+    b      
+--- layer static n=5 i=1 fps=2 x=105 span=11 phase=4.64 r=82 c=105
+ _.        
+|88=.__  _|
+ |888//Q// 
+ "==///\'  
+    \'     
+--- keys
+           
+ ÖÖ        
+!!!!      '
+b!!!!!3  ''
+ !!!!"3e'' 
+ 3"!!'3ä'' 
+ e''3eêįä  
+  ääêįĵĵ   
+    Ùã     
+    b      
+--- layer static n=5 i=2 fps=2 x=105 span=11 phase=4.64 r=83 c=105
+   _.__  _|
+.==88//O// 
+'==/|/=\'  
+    \'     
+--- keys
+          '
+   !!!'  ''
+ ÖÖ!!!'e'' 
+!!!!'3eä'' 
+b!!!äêĄĮä  
+ !!äĄįįĵ   
+    Ùã     
+    b      
+--- layer static n=5 i=3 fps=2 x=105 span=11 phase=4.64 r=83 c=105
+   _.__  _|
+.==88//|// 
+'==/|//\'  
+    \'     
+--- keys
+          '
+   !!!'  ''
+ ÖÖ!!!3ä'' 
+!!!!!3äĄ'' 
+b!!!eêįĵä  
+ !!äĮįĵĵ   
+    Ùñ     
+    b      
+--- layer static n=5 i=4 fps=2 x=105 span=11 phase=4.64 r=82 c=105
+ _.        
+|88=.__  _|
+ '888=/O// 
+  \=e//\'  
+    \'     
+--- keys
+           
+ ÖÖ        
+!!!!      '
+b!!!!!"  ''
+ !!!!!"3'' 
+  !!!"eê'' 
+  '33äĄĵä  
+  ĄĄĮįĵĵ   
+    Ùñ     
+    b      
+--- layer static n=5 i=0 fps=1.6 x=126 span=11 phase=4.71 r=83 c=126
+ .__       
+.OZZ__._ ._
+ 'ZOQ//ua| 
+  '=uv/~'" 
+    "\     
+--- keys
+           
+ ÞĐÞ       
+ ÙÙÙ       
+bÙÙÙÙÙÝĦ ââ
+ ÙÙÙaÙÜĝæâ 
+  ÚÙaÙæĦæâ 
+  æÜÝðĩĽĽâ 
+   ĪĪĽńń   
+    îÝ     
+     b     
+--- layer static n=5 i=1 fps=1.6 x=126 span=11 phase=4.71 r=83 c=126
+ .__       
+.OZZ__._ ._
+ 'OQQ//ua| 
+  '/zv/~'" 
+    "\     
+--- keys
+           
+ ÞĐÞ       
+ ÙÙÙ       
+bÙÙÙa_Ùğ ââ
+ ÙÙa_aÝĝæâ 
+  aaÙÝðĦæâ 
+  ææĝģĩĽĽâ 
+   ĽĽĽńń   
+    îÙ     
+     b     
+--- layer static n=5 i=2 fps=1.6 x=126 span=11 phase=4.71 r=84 c=126
+   .__.  ._
+ /=O0//uX| 
+'/=//|/~'" 
+    "\     
+--- keys
+           
+   Ù_Ùã  ââ
+ ÞĐÙ_ÙÝģæâ 
+ ÙÙÙaÙæĦæâ 
+bÙÙÙÙæĦĽĽâ 
+ ÙÙâĦĽńń   
+    îÙ     
+     b     
+--- layer static n=5 i=3 fps=1.6 x=126 span=11 phase=4.71 r=84 c=126
+   .__._ ._
+ /=ZQ//uX| 
+'/=//v/:'" 
+    "\     
+--- keys
+           
+   ÙÙÙÚí ââ
+ ÞĐÙaaÙæãâ 
+ ÙÙÙÙÚæĩæâ 
+bÙÙÙÝğĪńĽâ 
+ ÙÙæĽĽńń   
+    îÝ     
+     b     
+--- layer static n=5 i=4 fps=1.6 x=126 span=11 phase=4.71 r=83 c=126
+ .__       
+.OZZ__._ ._
+ 'OO=//xX| 
+  '/ci/:'" 
+    "\     
+--- keys
+           
+ ÞĐÞ       
+ ÙÙÙ       
+bÙÙÙaÙÝğ ââ
+ ÙÙÙÙÙÜðæâ 
+  ÙÙÜÝíĪæâ 
+  ãíģĦĪńĽâ 
+   ĽĽĽńń   
+    îÙ     
+     b     
+--- layer static n=5 i=0 fps=2.4 x=147 span=11 phase=2.89 r=82 c=147
+ _.        
+|88=.__  _|
+ |888=/Q// 
+ "==///\'  
+    \'     
+--- keys
+           
+ ÖÖ        
+!!!!      '
+b!!!!"'  ''
+ !!!!!'3'' 
+ '!!!'3ä'' 
+ e3'3äĄĵä  
+  êĄĄįĵĵ   
+    Ùã     
+    b      
+--- layer static n=5 i=1 fps=2.4 x=147 span=11 phase=2.89 r=82 c=147
+ _.        
+|88=.__  _|
+ '888//|// 
+  \=a//\'  
+    \'     
+--- keys
+           
+ ÖÖ        
+!!!!      '
+b!!!!!e  ''
+ !!!!"eä'' 
+  !"'3êê'' 
+  3eäêĄįä  
+  ĄĄĄįĵĵ   
+    Ùã     
+    b      
+--- layer static n=5 i=2 fps=2.4 x=147 span=11 phase=2.89 r=83 c=147
+   _.__  _|
+.==888/#// 
+'===///\'  
+    \'     
+--- keys
+          '
+   !!!"  ''
+ ÖÖ!!!!''' 
+!!!!!!'e'' 
+b!!!'3äįä  
+ !!eäĄįĵ   
+    Ùã     
+    b      
+--- layer static n=5 i=3 fps=2.4 x=147 span=11 phase=2.89 r=83 c=147
+   _.__  _|
+.==888/0// 
+'==/|//\'  
+    \'     
+--- keys
+          '
+   !!!'  ''
+ ÖÖ!!!'3'' 
+!!!!""'e'' 
+b!!!3eäįä  
+ !!äĄĄįĵ   
+    Ùã     
+    b      
+--- layer static n=5 i=4 fps=2.4 x=147 span=11 phase=2.89 r=82 c=147
+ _.        
+|88=.__  _|
+ '8888/O// 
+  \=O//\'  
+    \'     
+--- keys
+           
+ ÖÖ        
+!!!!      '
+b!!!!!"  ''
+ !!!!!"3'' 
+  !!!!3ê'' 
+  '''eĄĵä  
+  ĄĄĄįĵĵ   
+    Ùñ     
+    b      
