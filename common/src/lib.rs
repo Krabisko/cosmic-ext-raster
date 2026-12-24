@@ -1,0 +1,33 @@
+//! What the wallpaper and its settings app share: the settings file, folders and the list of scenes.
+
+mod config;
+mod scenes;
+
+pub use config::{Config, Switches};
+pub use scenes::{Scene, find_scene, scene_folders, scenes};
+
+use std::{env, path::PathBuf};
+
+pub const NAME: &str = "cosmic-ext-ascii-wallpaper";
+
+pub fn home() -> PathBuf {
+    env::home_dir().unwrap_or_default()
+}
+
+/// A folder from an XDG variable, or its usual place below the home folder.
+fn xdg(variable: &str, usual: &str) -> PathBuf {
+    env::var_os(variable).map(PathBuf::from).filter(|p| p.is_absolute()).unwrap_or_else(|| home().join(usual))
+}
+
+pub fn config_file() -> PathBuf {
+    xdg("XDG_CONFIG_HOME", ".config").join(NAME).join("config.toml")
+}
+
+pub fn state_file() -> PathBuf {
+    xdg("XDG_STATE_HOME", ".local/state").join(NAME).join("state.json")
+}
+
+/// Where people put their own scenes.
+pub fn personal_scenes() -> PathBuf {
+    xdg("XDG_DATA_HOME", ".local/share").join(NAME).join("scenes")
+}

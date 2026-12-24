@@ -1435,7 +1435,7 @@ def default():
     s.window(x + 12, y - 38, 22, 20)
     s.window(x + 80, y - 38, 20, 20)
     s.rect(x + 46, y - 36, 22, 42, (92, 56, 40))
-    s.save("default", title="Quiet lake", game="Any other game", plants=0.94, particles="smoke@226,56")
+    s.save("default", title="Quiet lake", plants=0.94, particles="smoke@226,56")
 
 
 SCENES = {f.__name__: f for f in (

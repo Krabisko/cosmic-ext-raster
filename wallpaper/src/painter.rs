@@ -1,0 +1,155 @@
+//! Keeps the picture for one monitor size. Knows nothing about windows, so --preview uses it too.
+
+use crate::canvas::Canvas;
+use crate::gpu::{Gpu, Sheet};
+use crate::metrics::Metrics;
+use crate::overlay::{Facts, Overlay};
+use crate::scene::{COLS, Rgb, SceneFile, hex, parse};
+use crate::steam::Game;
+use crate::times::{Phase, Season, hour};
+use crate::weather::Weather;
+use crate::world::{Conditions, World};
+use ascii_wallpaper_common::{Config, find_scene};
+use chrono::{DateTime, Datelike, Local, Timelike};
+use std::{fs, path::PathBuf, time::Duration, time::Instant, time::SystemTime};
+
+/// Everything the worker found out.
+#[derive(Clone, Debug, Default)]
+pub struct Data {
+    /// Changes with every new reading.
+    pub version: u64,
+    pub game: Option<Game>,
+    pub metrics: Option<Metrics>,
+    pub weather: Option<Weather>,
+    pub profile: Option<String>,
+    /// Only previews choose the season.
+    pub season: Option<Season>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Size {
+    pub width: u32,
+    pub height: u32,
+    /// Height in the units of the desktop, for the space kept free at the bottom.
+    pub logical_height: u32,
+    /// Pixels per character.
+    pub cw: usize,
+    pub ch: usize,
+    pub rows: usize,
+}
+
+impl Size {
+    /// The picture for a monitor: a whole number of pixels per character, scaled to fit when shown.
+    pub fn new(width: u32, height: u32, logical_height: u32) -> Self {
+        let cw = ((width as f64 / COLS as f64).round() as usize).max(2);
+        let wide = (cw * COLS) as u32;
+        let high = ((wide as f64 * height as f64 / width.max(1) as f64).round() as u32).max(1);
+        Self { width: wide, height: high, logical_height: logical_height.max(1), cw, ch: cw * 2, rows: (high as usize).div_ceil(cw * 2) }
+    }
+}
+
+/// A scene file and when it was changed.
+type Source = Option<(PathBuf, Option<SystemTime>)>;
+
+pub struct Painter {
+    size: Size,
+    canvas: Canvas,
+    pub sheet: Option<Sheet>,
+    font: String,
+    source: Source,
+    looked: Option<Instant>,
+    wanted: String,
+    file: SceneFile,
+    accent: Option<Rgb>,
+    world: Option<World>,
+    world_key: String,
+    overlay_key: String,
+    drawn_at: Option<f64>,
+}
+
+/// The scene to show: the game's own one if that is wanted and exists, else the chosen one.
+fn scene_for(config: &Config, data: &Data) -> Option<PathBuf> {
+    let game = data.game.as_ref().filter(|_| config.game_sync).and_then(|g| find_scene(&g.appid));
+    game.or_else(|| find_scene(&config.scene)).or_else(|| find_scene("default"))
+}
+
+impl Painter {
+    pub fn new(size: Size) -> Self {
+        Self {
+            size,
+            canvas: Canvas::new(size.rows),
+            sheet: None,
+            font: String::new(),
+            source: None,
+            looked: None,
+            wanted: String::new(),
+            file: parse(""),
+            accent: None,
+            world: None,
+            world_key: String::new(),
+            overlay_key: String::new(),
+            drawn_at: None,
+        }
+    }
+
+    /// Look for the scene file again now and then, so that edits show up by themselves.
+    fn find_scene(&mut self, config: &Config, data: &Data) {
+        let wanted = format!("{} {} {:?}", config.game_sync, config.scene, data.game.as_ref().map(|g| &g.appid));
+        if wanted == self.wanted && self.looked.is_some_and(|at| at.elapsed() < Duration::from_secs(2)) {
+            return;
+        }
+        (self.wanted, self.looked) = (wanted, Some(Instant::now()));
+        let source: Source = scene_for(config, data).map(|path| {
+            let changed = fs::metadata(&path).and_then(|m| m.modified()).ok();
+            (path, changed)
+        });
+        if source != self.source || self.world.is_none() {
+            let text = source.as_ref().and_then(|(path, _)| fs::read(path).ok()).unwrap_or_default();
+            self.file = parse(&String::from_utf8_lossy(&text));
+            self.accent = hex(self.file.head("accent"));
+            self.source = source;
+            self.world = None;
+        }
+    }
+
+    /// Update the picture for time t; returns false if nothing had to change.
+    pub fn draw(&mut self, gpu: &Gpu, config: &Config, data: &Data, now: DateTime<Local>, t: f64, moving: bool) -> Result<bool, String> {
+        let on = &config.on;
+        if self.sheet.is_none() || self.font != config.font {
+            self.sheet = Some(gpu.sheet(self.size, &config.font)?);
+            self.font = config.font.clone();
+            self.overlay_key.clear();
+        }
+        self.find_scene(config, data);
+        let weather = data.weather.as_ref().filter(|w| !config.city.is_empty() || w.place.query.is_empty());
+        let sun = Weather::sun(weather);
+        let clock = hour(&now);
+        let phase = if on.day_night { Phase::of(clock, sun) } else { Phase::Day };
+        let season = data.season.unwrap_or_else(|| Season::of(now.month(), weather.map_or(1.0, |w| w.place.lat)));
+        let outside = weather.filter(|_| on.weather_effects);
+        // The sun and moon move slowly, so the world is rebuilt every 10 minutes.
+        let key = format!("{phase:?} {season:?} {} {} {:?} {} {}", now.date_naive(), (clock * 6.0) as i64, outside.map(|w| (w.code, w.wind, w.temp)), on.seasons, on.particles);
+        let mut fresh = false;
+        if self.world.is_none() || key != self.world_key {
+            let hour = if on.day_night { clock } else { 12.0 };
+            let now = Conditions { phase, season, weather: outside.cloned(), day: now.date_naive(), hour, sun, seasons: on.seasons, particles: on.particles };
+            self.world = Some(World::new(self.size.rows, &self.file, &now));
+            (self.world_key, fresh) = (key, true);
+        }
+        let second = (moving && on.show_seconds).then(|| now.second());
+        let key = format!("{} {} {second:?} {moving} {phase:?} {config:?} {:?}", data.version, now.minute(), self.accent);
+        let sheet = self.sheet.as_ref().unwrap();
+        if key != self.overlay_key {
+            let facts = Facts { config, data, now, phase, season, sun, weather, accent: self.accent, moving };
+            gpu.set_overlay(sheet, &Overlay::draw(self.size, &facts).map_err(|e| e.to_string())?);
+            (self.overlay_key, fresh) = (key, true);
+        }
+        if !fresh && self.drawn_at == Some(t) {
+            return Ok(false);
+        }
+        self.drawn_at = Some(t);
+        self.world.as_ref().unwrap().frame(&mut self.canvas, t);
+        gpu.draw(sheet, &self.canvas, on.glow, on.vignette);
+        Ok(true)
+    }
+}

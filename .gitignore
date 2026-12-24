@@ -1,6 +1,4 @@
 __pycache__/
-*.png
-render.so
-render.*.tmp
-*.mp4
-settings/target/
+/previews/
+/target/
+*.tmp

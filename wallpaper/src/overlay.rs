@@ -1,0 +1,502 @@
+//! Clock, system and weather panels as a see-through picture, redrawn only when their text changes.
+
+use crate::canvas::{mix, scale};
+use crate::metrics::{HISTORY, short};
+use crate::painter::{Data, Size};
+use crate::scene::{COLS, Rgb};
+use crate::times::{Phase, Season, hour};
+use crate::weather::{Icon, Weather, describe};
+use crate::world::tone;
+use ascii_wallpaper_common::Config;
+use cairo::{Antialias, Context, FontOptions, FontSlant, FontWeight, Format, HintMetrics, ImageSurface, LinearGradient};
+use chrono::{DateTime, Local, Timelike};
+
+/// Text cell on a 1920 pixel wide screen.
+const TW: f64 = 8.0;
+const TH: f64 = 17.0;
+/// Panel width in characters.
+const PANEL: usize = 68;
+const WIDE: f64 = PANEL as f64 * TW;
+const WARM: Rgb = [255.0, 215.0, 130.0];
+
+fn picture(icon: Icon, night: bool) -> [&'static str; 5] {
+    match icon {
+        Icon::Clear if night => ["    _..     ", "  .' .`   *", "  :  :     ", "  `. `._,' ", "    `--'  *"],
+        Icon::Clear => ["   \\ | /   ", "    .-.    ", " --(   )-- ", "    `-'    ", "   / | \\   "],
+        Icon::Partly => ["  \\ | /    ", "   .-..--. ", " -(  (    )", "   `(______)", "           "],
+        Icon::Cloud => ["           ", "    .--.   ", " .-(    )-.", "(__________)", "           "],
+        Icon::Fog => ["           ", " ~ ~ ~ ~ ~ ", "~ ~ ~ ~ ~ ~", " ~ ~ ~ ~ ~ ", "           "],
+        Icon::Rain => ["    .--.   ", " .-(    )-.", "(__________)", "  / / / /  ", " / / / /   "],
+        Icon::Snow => ["    .--.   ", " .-(    )-.", "(__________)", "  *  *  *  ", "    *  *   "],
+        Icon::Storm => ["    .--.   ", " .-(    )-.", "(__________)", "  / /_ / / ", " /  / / /  "],
+    }
+}
+
+fn digit(ch: char) -> [&'static str; 7] {
+    match ch {
+        '0' => ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
+        '1' => ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
+        '2' => ["01110", "10001", "00001", "00110", "01000", "10000", "11111"],
+        '3' => ["11110", "00001", "00001", "01110", "00001", "00001", "11110"],
+        '4' => ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
+        '5' => ["11111", "10000", "11110", "00001", "00001", "10001", "01110"],
+        '6' => ["00110", "01000", "10000", "11110", "10001", "10001", "01110"],
+        '7' => ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
+        '8' => ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
+        '9' => ["01110", "10001", "10001", "01111", "00001", "00010", "01100"],
+        _ => ["000", "010", "010", "000", "010", "010", "000"],
+    }
+}
+
+/// Select a monospace font so that every character is exactly `advance` pixels wide.
+pub fn set_font(cr: &Context, name: &str, advance: f64) -> Result<(), cairo::Error> {
+    let mut options = FontOptions::new()?;
+    options.set_hint_metrics(HintMetrics::Off);
+    options.set_antialias(Antialias::Gray);
+    cr.set_font_options(&options);
+    for name in [name, "monospace"] {
+        cr.select_font_face(name, FontSlant::Normal, FontWeight::Bold);
+        cr.set_font_size(100.0);
+        // A missing font is replaced by one that may not be monospace.
+        let (wide, slim) = (cr.text_extents("MMMMMMMMMM")?.x_advance(), cr.text_extents("iiiiiiiiii")?.x_advance());
+        cr.set_font_size(1000.0 * advance / wide);
+        if (wide - slim).abs() < 1.0 {
+            break;
+        }
+    }
+    Ok(())
+}
+
+/// What the panels are drawn from.
+pub struct Facts<'a> {
+    pub config: &'a Config,
+    pub data: &'a Data,
+    pub now: DateTime<Local>,
+    pub phase: Phase,
+    pub season: Season,
+    pub sun: (f64, f64),
+    pub weather: Option<&'a Weather>,
+    /// The scene's own colour for clock and frames.
+    pub accent: Option<Rgb>,
+    /// False while the picture stands still: no seconds then.
+    pub moving: bool,
+}
+
+pub struct Overlay {
+    /// Premultiplied BGRA, `stride` bytes per line.
+    pub pixels: Vec<u8>,
+    pub stride: usize,
+    /// Light the clock throws on the scene.
+    pub light: Vec<[f32; 4]>,
+}
+
+/// A line in the system panel.
+enum Row {
+    Meter { name: &'static str, load: Option<f64>, text: String, past: Vec<f64> },
+    /// Label and value, with the colour of the value.
+    Text(&'static str, String, Rgb),
+    Cores(Vec<f64>),
+    Gap,
+}
+
+struct Pen<'a> {
+    cr: &'a Context,
+    size: Size,
+    color: Rgb,
+    accent: Rgb,
+    height: f64,
+    /// Pixels per unit.
+    k: f64,
+    light: Vec<[f32; 4]>,
+}
+
+type Drawn = Result<(), cairo::Error>;
+
+impl Overlay {
+    pub fn draw(size: Size, facts: &Facts) -> Result<Self, cairo::Error> {
+        let mut surface = ImageSurface::create(Format::ARgb32, size.width as i32, size.height as i32)?;
+        let k = size.width as f64 / 1920.0;
+        let light = {
+            let cr = Context::new(&surface)?;
+            cr.scale(k, k);
+            set_font(&cr, &facts.config.font, TW)?;
+            let tone = tone(facts.phase);
+            let color = facts.accent.map_or(tone.text, |a| mix([255.0; 3], a, 0.12));
+            let mut pen = Pen {
+                cr: &cr,
+                size,
+                color,
+                accent: facts.accent.unwrap_or(tone.accent),
+                height: size.height as f64 / k,
+                k,
+                light: vec![[0.0; 4]; size.rows * COLS],
+            };
+            let on = &facts.config.on;
+            let bottom = pen.height * (1.0 - facts.config.bottom_margin as f64 / size.logical_height as f64) - 8.0;
+            if on.show_system {
+                pen.system(24.0, bottom, facts)?;
+            }
+            let mut above = bottom;
+            if on.show_weather {
+                above = pen.weather(1920.0 - 24.0 - WIDE, bottom, facts)?;
+            }
+            if on.show_clock {
+                pen.clock(facts, facts.config.clock_in_corner.then_some(above))?;
+            }
+            pen.light
+        };
+        surface.flush();
+        let stride = surface.stride() as usize;
+        let pixels = surface.data().map(|d| d.to_vec()).unwrap_or_else(|_| vec![0; stride * size.height as usize]);
+        Ok(Self { pixels, stride, light })
+    }
+}
+
+/// The rows of the system panel that are switched on and known.
+fn rows(facts: &Facts) -> Vec<Row> {
+    let (on, data) = (&facts.config.on, facts.data);
+    let Some(m) = &data.metrics else { return vec![] };
+    let past = |v: &Vec<f64>| if on.show_graphs { v.clone() } else { vec![] };
+    let temp = |t: Option<f64>| t.filter(|_| on.show_temperatures).map_or(String::new(), |t| format!("{t:.0}°C"));
+    let meter = |name, load: f64, t: Option<f64>, size: String, p: &Vec<f64>| Row::Meter {
+        name,
+        load: Some(load),
+        text: format!("{load:3.0}% {:>5} {size:>8}", temp(t)),
+        past: past(p),
+    };
+    let quiet = [205.0, 215.0, 235.0];
+    let list = |parts: Vec<Option<String>>| parts.into_iter().flatten().collect::<Vec<_>>().join("   ");
+    let mut out = Vec::new();
+    if on.show_cpu {
+        out.push(meter("CPU", m.cpu, m.cpu_temp, String::new(), &m.cpu_past));
+    }
+    if on.show_cores && !m.cores.is_empty() {
+        out.push(Row::Cores(m.cores.clone()));
+    }
+    if on.show_cpu_details {
+        let text = list(vec![
+            m.cpu_mhz.map(|v| format!("{:.1} GHz", v / 1000.0)),
+            Some(format!("{} threads", m.cores.len())),
+            m.waiting.map(|v| format!("load {v:.2}")),
+        ]);
+        out.push(Row::Text("", text, quiet));
+    }
+    if on.show_gpu {
+        match &m.gpu {
+            Some(g) => out.push(meter("GPU", g.load, g.temp, amount(&g.memory), &m.gpu_past)),
+            None => out.push(Row::Meter { name: "GPU", load: None, text: String::new(), past: vec![] }),
+        }
+        if let Some(g) = m.gpu.as_ref().filter(|_| on.show_gpu_details) {
+            let text = list(vec![
+                g.watts.map(|v| format!("{v:.0} W")),
+                g.mhz.map(|v| format!("{:.1} GHz", v / 1000.0)),
+                g.fan.map(|v| format!("fan {v:.0}%")),
+                Some(format!("memory {:.0}%", g.memory.percent())),
+            ]);
+            out.push(Row::Text("", text, quiet));
+        }
+    }
+    if on.show_ram {
+        out.push(meter("RAM", m.ram.percent(), m.ram_temp, amount(&m.ram), &m.ram_past));
+    }
+    if on.show_swap && m.swap.total > 0.0 {
+        out.push(meter("SWP", m.swap.percent(), None, amount(&m.swap), &vec![]));
+    }
+    if let Some(d) = m.disk.as_ref().filter(|_| on.show_disk) {
+        out.push(meter("DSK", d.percent(), None, amount(d), &vec![]));
+        out.push(Row::Text("disk", format!("read {:>5}/s   write {:>5}/s", short(m.disk_read), short(m.disk_write)), quiet));
+    }
+    if on.show_network {
+        out.push(Row::Text("network", format!("down {:>5}/s   up {:>5}/s", short(m.net_down), short(m.net_up)), quiet));
+    }
+    if on.show_uptime {
+        let minutes = m.uptime as u64 / 60;
+        let days = if minutes >= 1440 { format!("{}d ", minutes / 1440) } else { String::new() };
+        out.push(Row::Text("uptime", format!("{days}{}h {:02}m", minutes / 60 % 24, minutes % 60), quiet));
+    }
+    let mut last = Vec::new();
+    if let Some(profile) = data.profile.as_deref().filter(|_| on.show_power_profile) {
+        let tone = match profile {
+            "performance" => [255.0, 150.0, 110.0],
+            "power-saver" => [130.0, 230.0, 150.0],
+            _ => [0.0; 3], // the accent
+        };
+        last.push(Row::Text("power profile", if profile == "power-saver" { "power-saver  (motion paused)".into() } else { profile.into() }, tone));
+    }
+    if let Some(game) = data.game.as_ref().filter(|g| on.show_game && !g.name.is_empty()) {
+        let name = if game.name.chars().count() <= 48 { game.name.clone() } else { game.name.chars().take(45).chain("...".chars()).collect() };
+        last.push(Row::Text(if game.running { "now playing" } else { "last played" }, name, WARM));
+    }
+    if !last.is_empty() && !out.is_empty() {
+        out.push(Row::Gap);
+    }
+    out.extend(last);
+    out
+}
+
+fn amount(m: &crate::metrics::Memory) -> String {
+    if m.total >= 1000.0 {
+        format!("{:.1}/{:.1}T", m.used / 1024.0, m.total / 1024.0)
+    } else if m.used >= 100.0 {
+        format!("{:.0}/{:.0}G", m.used, m.total)
+    } else {
+        format!("{:.1}/{:.0}G", m.used, m.total)
+    }
+}
+
+/// Green to red.
+fn heat(f: f64) -> Rgb {
+    let f = f as f32;
+    [90.0 + 165.0 * (f * 1.6).min(1.0), 235.0 - 150.0 * (f - 0.45).max(0.0) * 1.8, 140.0 - 60.0 * f]
+}
+
+impl Pen<'_> {
+    fn source(&self, rgb: Rgb, alpha: f64) {
+        let v = rgb.map(|v| f64::from(v.min(255.0)) / 255.0);
+        self.cr.set_source_rgba(v[0], v[1], v[2], alpha);
+    }
+
+    fn text(&self, x: f64, y: f64, text: &str, rgb: Rgb, alpha: f64) -> Drawn {
+        self.source(rgb, alpha);
+        self.cr.move_to(x, y + TH * 0.76);
+        self.cr.show_text(text)
+    }
+
+    fn panel(&self, x: f64, y: f64, lines: usize, title: &str) -> Drawn {
+        let (cr, h) = (self.cr, lines as f64 * TH);
+        cr.new_path();
+        let corners = [(x + WIDE - 10.0, y + 14.0, -90.0), (x + WIDE - 10.0, y + h - 12.0, 0.0), (x + 10.0, y + h - 12.0, 90.0), (x + 10.0, y + 14.0, 180.0f64)];
+        for (cx, cy, a) in corners {
+            cr.arc(cx, cy, 8.0, a.to_radians(), (a + 90.0).to_radians());
+        }
+        cr.close_path();
+        let fill = LinearGradient::new(0.0, y, 0.0, y + h);
+        fill.add_color_stop_rgba(0.0, 0.05, 0.07, 0.14, 0.84);
+        fill.add_color_stop_rgba(1.0, 0.015, 0.02, 0.05, 0.92);
+        cr.set_source(&fill)?;
+        cr.fill()?;
+        let edge = "-".repeat(PANEL - 2);
+        self.text(x, y, &format!(".{edge}."), self.accent, 0.75)?;
+        for r in 1..lines - 1 {
+            self.text(x, y + r as f64 * TH, "|", self.accent, 0.55)?;
+            self.text(x + WIDE - TW, y + r as f64 * TH, "|", self.accent, 0.55)?;
+        }
+        self.text(x, y + h - TH, &format!("'{edge}'"), self.accent, 0.75)?;
+        cr.set_source_rgb(0.04, 0.055, 0.12);
+        cr.rectangle(x + 3.0 * TW, y, (title.len() + 4) as f64 * TW, TH);
+        cr.fill()?;
+        self.text(x + 3.0 * TW, y, "[ ", self.accent, 0.8)?;
+        self.text(x + 5.0 * TW, y, title, self.color, 1.0)?;
+        self.text(x + (5 + title.len()) as f64 * TW, y, " ]", self.accent, 0.8)
+    }
+
+    fn system(&self, x: f64, bottom: f64, facts: &Facts) -> Drawn {
+        let list = rows(facts);
+        if list.is_empty() {
+            return Ok(());
+        }
+        // A meter needs one line; the last group is spaced wider.
+        let gap = list.iter().position(|r| matches!(r, Row::Gap)).unwrap_or(list.len());
+        let step = |i: usize, row: &Row| if matches!(row, Row::Gap) { 0.7 } else if i > gap { 1.4 } else { 1.0 };
+        let used: f64 = list.iter().enumerate().map(|(i, r)| step(i, r)).sum();
+        let lines = ((1.3 + used + 0.9).ceil() as usize).max(4);
+        let y = bottom - lines as f64 * TH;
+        self.panel(x, y, lines, "system")?;
+        let mut top = y + 1.3 * TH;
+        for (i, row) in list.iter().enumerate() {
+            match row {
+                Row::Gap => {}
+                Row::Text(label, text, rgb) => {
+                    let rgb = if *rgb == [0.0; 3] { self.accent } else { *rgb };
+                    self.text(x + 2.0 * TW, top, label, self.color, 0.6)?;
+                    self.text(x + if label.is_empty() { 7.0 } else { 17.0 } * TW, top, text, rgb, if i > gap { 1.0 } else { 0.8 })?;
+                }
+                Row::Cores(cores) => {
+                    // one coloured character per core; more than 56 cores are drawn in groups
+                    let group = cores.len().div_ceil(56);
+                    for (k, some) in cores.chunks(group).enumerate() {
+                        let load = some.iter().sum::<f64>() / some.len() as f64 / 100.0;
+                        let ch = &"._-:=+*#@"[(load * 8.0).round() as usize..][..1];
+                        self.text(x + (7 + k) as f64 * TW, top, ch, heat(load), 0.55 + 0.45 * load)?;
+                    }
+                }
+                Row::Meter { name, load, text, past } => {
+                    self.text(x + 2.0 * TW, top, name, self.color, 1.0)?;
+                    let Some(load) = load else {
+                        self.text(x + 7.0 * TW, top, "no data", self.color, 0.6)?;
+                        top += TH;
+                        continue;
+                    };
+                    let n = (load / 100.0 * 20.0).round().clamp(0.0, 20.0) as usize;
+                    self.text(x + 6.0 * TW, top, &format!("[{}]", " ".repeat(20)), self.color, 0.6)?;
+                    self.text(x + (7 + n) as f64 * TW, top, &".".repeat(20 - n), self.color, 0.3)?;
+                    for k in 0..n {
+                        self.text(x + (7 + k) as f64 * TW, top, "#", heat(k as f64 / 19.0), 1.0)?;
+                    }
+                    self.text(x + 29.0 * TW, top, text, self.color, 1.0)?;
+                    for (k, load) in past.iter().enumerate() {
+                        // recent use, newest on the right
+                        let level = ((load / 100.0 * 9.0 + 0.5) as usize).min(8);
+                        self.text(x + (50 + HISTORY - past.len() + k) as f64 * TW, top, &"_.:-=+*#@"[level..][..1], self.accent, 0.35 + 0.65 * (HISTORY - past.len() + k + 1) as f64 / HISTORY as f64)?;
+                    }
+                }
+            }
+            top += step(i, row) * TH;
+        }
+        Ok(())
+    }
+
+    /// Returns the top edge of the panel.
+    fn weather(&self, x: f64, bottom: f64, facts: &Facts) -> Result<f64, cairo::Error> {
+        let (on, now) = (&facts.config.on, &facts.now);
+        let hms = |h: f64| format!("{:02}:{:02}", h as i64, (h.fract() * 60.0).round() as i64 % 60);
+        let y = bottom - 9.0 * TH;
+        self.panel(x, y, 9, "weather")?;
+        let Some(w) = facts.weather else {
+            if facts.config.city.is_empty() {
+                self.text(x + 2.0 * TW, y + 1.5 * TH, "set your city in the app", self.color, 1.0)?;
+                self.text(x + 2.0 * TW, y + 2.7 * TH, "ASCII Wallpaper > Weather", self.accent, 1.0)?;
+            } else {
+                self.text(x + 2.0 * TW, y + 1.5 * TH, "loading...", self.color, 1.0)?;
+            }
+            if on.show_season {
+                self.text(x + 2.0 * TW, y + 6.4 * TH, facts.season.name(), self.color, 0.75)?;
+            }
+            return Ok(y);
+        };
+        let (icon, text) = describe(w.code);
+        let rgb = match icon {
+            Icon::Clear => [255.0, 220.0, 120.0],
+            Icon::Storm => [255.0, 235.0, 150.0],
+            Icon::Rain => [140.0, 190.0, 255.0],
+            _ => [205.0, 222.0, 245.0],
+        };
+        let night = !(facts.sun.0..=facts.sun.1).contains(&hour(now));
+        for (i, line) in picture(icon, night).iter().enumerate() {
+            self.text(x + 3.0 * TW, y + (1.7 + i as f64) * TH, line, rgb, 1.0)?;
+        }
+        let age = now.timestamp() - w.at;
+        let old = if age > 3000 { format!(" (old, {}h)", (age as f64 / 3600.0).round()) } else { String::new() };
+        let place: String = w.place.name.chars().take(28).collect();
+        let mut lines = vec![(format!("{:.0}°C  {text}", w.temp), self.color, 1.0)];
+        if on.show_weather_details {
+            lines.push((format!("feels like {:.0}°C, wind {:.0} km/h", w.feels, w.wind), self.color, 0.75));
+        }
+        lines.push((place + &old, self.accent, 1.0));
+        if on.show_sun_times {
+            lines.push((format!("sunrise {}   sunset {}", hms(facts.sun.0), hms(facts.sun.1)), self.color, 0.75));
+        }
+        if on.show_season {
+            lines.push((facts.season.name().into(), self.color, 0.75));
+        }
+        for (i, (line, rgb, alpha)) in lines.iter().enumerate() {
+            self.text(x + 20.0 * TW, y + (1.4 + i as f64 * 1.18) * TH, line, *rgb, *alpha)?;
+        }
+        Ok(y)
+    }
+
+    /// Big digits with a colour gradient, a shadow, and light spilling onto the scene.
+    fn clock(&mut self, facts: &Facts, above: Option<f64>) -> Drawn {
+        let (cr, now, on) = (self.cr, &facts.now, &facts.config.on);
+        let (sx, sy) = if above.is_some() { (2, 1) } else { (4, 2) };
+        let (bw, bh) = (sx as f64 * TW, sy as f64 * TH);
+        let glyphs: Vec<_> = now.format("%H:%M").to_string().chars().map(digit).collect();
+        let width = (glyphs.iter().map(|g| g[0].len() + 1).sum::<usize>() - 1) as f64 * bw;
+        let left = if above.is_some() { 1920.0 - 24.0 - (WIDE + width) / 2.0 } else { (1920.0 - width) / 2.0 };
+        let top = above.map_or(self.height * 0.40 - 8.0 * TH, |y| y - 11.5 * TH);
+        let (mut blocks, mut x) = (Vec::new(), left);
+        for g in &glyphs {
+            for (r, bits) in g.iter().enumerate() {
+                blocks.extend(bits.bytes().enumerate().filter(|(_, b)| *b == b'1').map(|(c, _)| (x + c as f64 * bw, top + r as f64 * bh)));
+            }
+            x += (g[0].len() + 1) as f64 * bw;
+        }
+        let high = 7.0 * bh;
+        for (grow, alpha) in [(13.0, 0.10), (8.0, 0.16), (4.0, 0.30)] {
+            // soft dark edge
+            for (bx, by) in &blocks {
+                cr.rectangle(bx - grow, by - grow + 3.0, bw + 2.0 * grow, bh + 2.0 * grow);
+            }
+            cr.set_source_rgba(0.01, 0.015, 0.05, alpha);
+            cr.fill()?;
+        }
+        let shade = LinearGradient::new(0.0, top, 0.0, top + high);
+        for (at, rgb) in [(0.0, [255.0; 3]), (0.45, self.color), (1.0, self.accent)] {
+            let v = rgb.map(|v: f32| f64::from(v.min(255.0)) / 255.0);
+            shade.add_color_stop_rgb(at, v[0], v[1], v[2]);
+        }
+        let hashes = "#".repeat(sx);
+        for shadow in [true, false] {
+            let off = if shadow { 5.0 } else { 0.0 };
+            if shadow { self.source(scale(self.accent, 0.35), 0.8) } else { cr.set_source(&shade)? }
+            for (bx, by) in &blocks {
+                for k in 0..sy {
+                    cr.move_to(bx + off, by + off + (k as f64 + 0.76) * TH);
+                    cr.show_text(&hashes)?;
+                }
+            }
+        }
+        // The same blocks as light on the grid of the scene.
+        let (cell_w, cell_h) = (self.size.cw as f64 / self.k, self.size.ch as f64 / self.k);
+        let offset = (self.size.rows * self.size.ch) as f64 / self.k - self.height;
+        let glow = if facts.phase == Phase::Day { 0.4 } else { 0.75 };
+        let light = scale(self.accent, glow);
+        for (bx, by) in &blocks {
+            let (r0, c0) = (((by + offset) / cell_h) as usize, (bx / cell_w) as usize);
+            for r in r0..(r0 + (bh / cell_h).round() as usize).min(self.size.rows) {
+                for c in c0..(c0 + (bw / cell_w).round() as usize).min(COLS) {
+                    self.light[r * COLS + c] = [light[0], light[1], light[2], 0.0];
+                }
+            }
+        }
+
+        let date = if on.show_date { now.format("%A %d %B %Y").to_string() } else { String::new() };
+        let lines = usize::from(on.show_seconds) + usize::from(on.show_date);
+        if lines == 0 {
+            return Ok(());
+        }
+        let n = if above.is_some() { 31 } else { 60 };
+        let mut y = top + high + 0.5 * TH;
+        let bar = left + (width - (n + 2) as f64 * TW) / 2.0;
+        let wide = (if on.show_seconds { n + 4 } else { 0 }).max(date.len() + 4) as f64 * TW;
+        cr.set_source_rgba(0.02, 0.03, 0.08, 0.62);
+        cr.rectangle(left + (width - wide) / 2.0, y - 2.0, wide, lines as f64 * TH + 8.0);
+        cr.fill()?;
+        if on.show_seconds {
+            if facts.moving {
+                let done = (now.second().min(59) as f64 / 59.0 * (n - 1) as f64).round() as usize;
+                self.text(bar, y, &format!("[{}]", " ".repeat(n)), self.accent, 0.7)?;
+                self.text(bar + (2 + done) as f64 * TW, y, &"-".repeat(n - 1 - done), self.color, 0.25)?;
+                self.text(bar + TW, y, &"=".repeat(done), self.accent, 1.0)?;
+                self.text(bar + (1 + done) as f64 * TW, y, ">", self.color, 1.0)?;
+            } else {
+                self.text(bar, y, &"-".repeat(n + 2), self.accent, 0.5)?;
+            }
+            y += 1.15 * TH;
+        }
+        self.text(left + (width - date.len() as f64 * TW) / 2.0, y, &date, self.color, 1.0)
+    }
+}
+
+/// Characters 0..128 side by side, `cw` x `ch` pixels each, as one byte per pixel.
+pub fn atlas(font: &str, cw: usize, ch: usize) -> Result<Vec<u8>, cairo::Error> {
+    let mut out = vec![0; 128 * cw * ch];
+    for code in 33..127u8 {
+        let mut surface = ImageSurface::create(Format::A8, cw as i32, ch as i32)?;
+        {
+            let cr = Context::new(&surface)?;
+            set_font(&cr, font, cw as f64)?;
+            cr.move_to(0.0, (ch as f64 * 0.76).round());
+            cr.show_text(&(code as char).to_string())?;
+        }
+        surface.flush();
+        let stride = surface.stride() as usize;
+        if let Ok(data) = surface.data() {
+            for y in 0..ch {
+                out[(y * 128 + code as usize) * cw..][..cw].copy_from_slice(&data[y * stride..][..cw]);
+            }
+        }
+    }
+    Ok(out)
+}
+

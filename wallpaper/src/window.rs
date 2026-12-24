@@ -1,0 +1,452 @@
+//! The wallpaper on the desktop: one window per monitor on the background layer.
+
+use crate::gpu::{Gpu, instance};
+use crate::painter::{Data, Painter, Size};
+use crate::worker::{self, News};
+use ascii_wallpaper_common::Config;
+use calloop::{EventLoop, channel};
+use calloop_wayland_source::WaylandSource;
+use raw_window_handle::{RawDisplayHandle, RawWindowHandle, WaylandDisplayHandle, WaylandWindowHandle};
+use smithay_client_toolkit::{
+    compositor::{CompositorHandler, CompositorState, Region},
+    delegate_compositor, delegate_layer, delegate_output, delegate_registry,
+    output::{OutputHandler, OutputState},
+    registry::{ProvidesRegistryState, RegistryState},
+    registry_handlers,
+    shell::{
+        WaylandSurface,
+        wlr_layer::{Anchor, KeyboardInteractivity, Layer, LayerShell, LayerShellHandler, LayerSurface, LayerSurfaceConfigure},
+    },
+};
+use std::collections::{HashMap, HashSet};
+use std::ptr::NonNull;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use wayland_client::{
+    Connection, Dispatch, Proxy, QueueHandle,
+    globals::registry_queue_init,
+    protocol::{wl_output::{Transform, WlOutput}, wl_surface::WlSurface},
+};
+use wayland_protocols::wp::{
+    fractional_scale::v1::client::{wp_fractional_scale_manager_v1::WpFractionalScaleManagerV1, wp_fractional_scale_v1::{self, WpFractionalScaleV1}},
+    viewporter::client::{wp_viewport::WpViewport, wp_viewporter::WpViewporter},
+};
+
+/// `cosmic-bg` needs a moment to place its own window; the newest one is on top.
+const LET_OTHERS_START: Duration = Duration::from_secs(2);
+
+struct Window {
+    // Dropped in this order: the picture must go before the window it is on.
+    screen: Option<wgpu::Surface<'static>>,
+    viewport: Option<WpViewport>,
+    scaling: Option<WpFractionalScaleV1>,
+    layer: LayerSurface,
+    output: WlOutput,
+    logical: (u32, u32),
+    scale: f64,
+    /// Size `screen` is set up for.
+    ready_for: (u32, u32),
+    /// When a picture was sent that the desktop has not shown yet. Covered windows stay like this.
+    waiting: Option<Instant>,
+    /// Which picture is shown.
+    shown: Option<(Size, u64)>,
+    group: Option<(Size, u64, wgpu::BindGroup)>,
+}
+
+impl Window {
+    fn pixels(&self) -> (u32, u32) {
+        let part = |v: u32| ((v as f64 * self.scale).round() as u32).max(1);
+        (part(self.logical.0), part(self.logical.1))
+    }
+
+    fn size(&self) -> Size {
+        let (w, h) = self.pixels();
+        Size::new(w, h, self.logical.1)
+    }
+
+    /// Can take a new picture. The waiting time ends anyway after a while, in case an answer got lost.
+    fn free(&self) -> bool {
+        self.logical.0 > 0 && self.waiting.is_none_or(|at| at.elapsed() > Duration::from_secs(10))
+    }
+}
+
+impl Drop for Window {
+    fn drop(&mut self) {
+        self.screen = None;
+        if let Some(v) = self.viewport.take() {
+            v.destroy();
+        }
+        if let Some(s) = self.scaling.take() {
+            s.destroy();
+        }
+    }
+}
+
+struct Picture {
+    painter: Painter,
+    /// Counts drawn pictures, and rebuilt textures.
+    drawn: u64,
+    font: String,
+    font_changes: u64,
+}
+
+struct App {
+    connection: Connection,
+    handle: QueueHandle<App>,
+    registry: RegistryState,
+    outputs: OutputState,
+    compositor: CompositorState,
+    layers: LayerShell,
+    viewporter: Option<WpViewporter>,
+    scaler: Option<WpFractionalScaleManagerV1>,
+    windows: Vec<Window>,
+    /// Old windows, kept until the new ones show something, so nothing flashes.
+    retired: Vec<Window>,
+    rebuild_at: Option<Instant>,
+    instance: wgpu::Instance,
+    gpu: Option<Gpu>,
+    show: Option<(wgpu::TextureFormat, wgpu::RenderPipeline)>,
+    pictures: HashMap<Size, Picture>,
+    config: Config,
+    data: Arc<Data>,
+    /// Time of the animation; stops while motion is paused.
+    t: f64,
+    last: Instant,
+    failed: Option<String>,
+}
+
+pub fn run() -> Result<(), String> {
+    let connection = Connection::connect_to_env().map_err(|e| format!("no Wayland desktop: {e}"))?;
+    let (globals, queue) = registry_queue_init::<App>(&connection).map_err(|e| e.to_string())?;
+    let handle = queue.handle();
+    let layers = LayerShell::bind(&globals, &handle).map_err(|_| "this desktop has no wlr-layer-shell, which a wallpaper needs")?;
+    let mut app = App {
+        registry: RegistryState::new(&globals),
+        outputs: OutputState::new(&globals, &handle),
+        compositor: CompositorState::bind(&globals, &handle).map_err(|e| e.to_string())?,
+        layers,
+        viewporter: globals.bind(&handle, 1..=1, ()).ok(),
+        scaler: globals.bind(&handle, 1..=1, ()).ok(),
+        windows: vec![],
+        retired: vec![],
+        rebuild_at: Some(Instant::now() + LET_OTHERS_START),
+        instance: instance(),
+        gpu: None,
+        show: None,
+        pictures: HashMap::new(),
+        config: Config::load().unwrap_or_default(),
+        data: Arc::default(),
+        t: 0.0,
+        last: Instant::now(),
+        failed: None,
+        connection: connection.clone(),
+        handle,
+    };
+    if app.viewporter.is_none() {
+        app.scaler = None; // useless without it
+    }
+    let mut events: EventLoop<App> = EventLoop::try_new().map_err(|e| e.to_string())?;
+    WaylandSource::new(connection, queue).insert(events.handle()).map_err(|e| e.to_string())?;
+    let (sender, receiver) = channel::channel();
+    events
+        .handle()
+        .insert_source(receiver, |event, _, app| {
+            if let channel::Event::Msg(news) = event {
+                app.news(news);
+            }
+        })
+        .map_err(|e| e.to_string())?;
+    worker::start(move |news| sender.send(news).is_ok());
+
+    let mut next = Instant::now();
+    loop {
+        let now = Instant::now();
+        // With every window covered there is nothing to draw: sleep until the desktop asks again.
+        let until = if app.windows.iter().any(Window::free) { next.saturating_duration_since(now) } else { Duration::from_secs(1) };
+        events.dispatch(until.min(Duration::from_secs(1)), &mut app).map_err(|e| format!("desktop connection: {e}"))?;
+        if let Some(error) = app.failed.take() {
+            return Err(error);
+        }
+        if app.rebuild_at.is_some_and(|at| at <= Instant::now()) {
+            app.rebuild();
+        }
+        let started = Instant::now();
+        let changed = app.windows.iter().any(|w| w.free() && w.shown.is_none());
+        if started >= next || changed {
+            let fps = app.fps();
+            app.frame(fps > 0)?;
+            // Steady steps; start over after a delay.
+            let step = Duration::from_secs_f64(if fps > 0 { 1.0 / fps as f64 } else { 1.0 });
+            next = (next + step).max(started);
+            if next > started + step {
+                next = started + step;
+            }
+        }
+    }
+}
+
+impl App {
+    fn fps(&self) -> i64 {
+        self.config.frame_rate(self.data.profile.as_deref(), self.data.game.as_ref().is_some_and(|g| g.running))
+    }
+
+    fn news(&mut self, news: News) {
+        match news {
+            News::Data(config, data) => (self.config, self.data) = (*config, data),
+            News::Covered => self.rebuild_at = Some(Instant::now() + LET_OTHERS_START),
+            News::Profile => {}
+        }
+    }
+
+    /// New windows for all monitors: the newest window of a layer is on top.
+    fn rebuild(&mut self) {
+        self.rebuild_at = None;
+        self.retired.append(&mut self.windows);
+        for output in self.outputs.outputs().collect::<Vec<_>>() {
+            self.add_window(output);
+        }
+    }
+
+    fn add_window(&mut self, output: WlOutput) {
+        let surface = self.compositor.create_surface(&self.handle);
+        let viewport = self.viewporter.as_ref().map(|v| v.get_viewport(&surface, &self.handle, ()));
+        let scaling = self.scaler.as_ref().map(|s| s.get_fractional_scale(&surface, &self.handle, surface.clone()));
+        // Clicks go to whatever is below.
+        if let Ok(nothing) = Region::new(&self.compositor) {
+            surface.set_input_region(Some(nothing.wl_region()));
+        }
+        let layer = self.layers.create_layer_surface(&self.handle, surface, Layer::Background, Some(ascii_wallpaper_common::NAME), Some(&output));
+        layer.set_anchor(Anchor::all());
+        layer.set_exclusive_zone(-1);
+        layer.set_keyboard_interactivity(KeyboardInteractivity::None);
+        layer.commit();
+        let scale = self.outputs.info(&output).map_or(1.0, |i| i.scale_factor.max(1) as f64);
+        self.windows.push(Window {
+            screen: None,
+            viewport,
+            scaling,
+            layer,
+            output,
+            logical: (0, 0),
+            scale,
+            ready_for: (0, 0),
+            waiting: None,
+            shown: None,
+            group: None,
+        });
+    }
+
+    fn window(&mut self, surface: &WlSurface) -> Option<&mut Window> {
+        self.windows.iter_mut().chain(&mut self.retired).find(|w| w.layer.wl_surface() == surface)
+    }
+
+    /// Draw what is due and show it on every monitor that can take it.
+    fn frame(&mut self, moving: bool) -> Result<(), String> {
+        let started = Instant::now();
+        if moving {
+            // after a pause the picture continues where it stopped
+            self.t += (started - self.last).as_secs_f64().min(0.2);
+        }
+        self.last = started;
+        let mut sizes = HashSet::new();
+        for i in 0..self.windows.len() {
+            if self.windows[i].free() {
+                self.prepare(i)?;
+                sizes.insert(self.windows[i].size());
+            }
+        }
+        let Some(gpu) = &self.gpu else { return Ok(()) };
+        for size in &sizes {
+            let picture = self.pictures.entry(*size).or_insert_with(|| Picture { painter: Painter::new(*size), drawn: 0, font: String::new(), font_changes: 0 });
+            if picture.font != self.config.font {
+                (picture.font, picture.font_changes) = (self.config.font.clone(), picture.font_changes + 1);
+            }
+            if picture.painter.draw(gpu, &self.config, &self.data, chrono::Local::now(), self.t, moving)? {
+                picture.drawn += 1;
+            }
+        }
+        for window in self.windows.iter_mut().filter(|w| w.free()) {
+            let size = window.size();
+            let picture = &self.pictures[&size];
+            if window.shown == Some((size, picture.drawn)) {
+                continue;
+            }
+            let (Some(screen), Some((_, show))) = (&window.screen, &self.show) else { continue };
+            let target = match screen.get_current_texture() {
+                Ok(target) => target,
+                Err(wgpu::SurfaceError::Timeout) => continue,
+                Err(wgpu::SurfaceError::OutOfMemory) => return Err("the graphics card is out of memory".into()),
+                Err(_) => {
+                    window.ready_for = (0, 0); // set up again with the next frame
+                    continue;
+                }
+            };
+            if window.group.as_ref().is_none_or(|g| (g.0, g.1) != (size, picture.font_changes)) {
+                let sheet = picture.painter.sheet.as_ref().unwrap();
+                window.group = Some((size, picture.font_changes, gpu.show_group(sheet, show)));
+            }
+            gpu.show(&target.texture.create_view(&Default::default()), show, &window.group.as_ref().unwrap().2);
+            let surface = window.layer.wl_surface();
+            surface.frame(&self.handle, surface.clone());
+            target.present();
+            (window.shown, window.waiting) = (Some((size, picture.drawn)), Some(started));
+        }
+        if !self.windows.is_empty() && self.windows.iter().all(|w| w.shown.is_some()) {
+            self.retired.clear();
+        }
+        self.pictures.retain(|size, _| self.windows.iter().any(|w| w.size() == *size));
+        Ok(())
+    }
+
+    /// Set up drawing on a window that is new or has changed its size.
+    fn prepare(&mut self, i: usize) -> Result<(), String> {
+        let window = &mut self.windows[i];
+        let pixels = window.pixels();
+        if window.ready_for == pixels {
+            return Ok(());
+        }
+        if window.screen.is_none() {
+            let display = NonNull::new(self.connection.backend().display_ptr().cast()).ok_or("no display")?;
+            let surface = NonNull::new(window.layer.wl_surface().id().as_ptr().cast()).ok_or("no surface")?;
+            // SAFETY: the connection lives as long as the app, and a window drops `screen` before its surface.
+            let screen = unsafe {
+                self.instance.create_surface_unsafe(wgpu::SurfaceTargetUnsafe::RawHandle {
+                    raw_display_handle: RawDisplayHandle::Wayland(WaylandDisplayHandle::new(display)),
+                    raw_window_handle: RawWindowHandle::Wayland(WaylandWindowHandle::new(surface)),
+                })
+            };
+            window.screen = Some(screen.map_err(|e| e.to_string())?);
+        }
+        let screen = window.screen.as_ref().unwrap();
+        if self.gpu.is_none() {
+            let gpu = Gpu::new(self.instance.clone(), Some(screen))?;
+            let info = gpu.adapter.get_info();
+            println!("drawing with {}", info.name);
+            if info.device_type == wgpu::DeviceType::Cpu {
+                println!("this is not a graphics card, so the wallpaper will need much processor time");
+            }
+            // For example after a driver update: start again with a new connection to the card.
+            gpu.device.set_device_lost_callback(|reason, text| {
+                if reason != wgpu::DeviceLostReason::Destroyed {
+                    eprintln!("graphics card lost: {text}");
+                    std::process::exit(1);
+                }
+            });
+            self.gpu = Some(gpu);
+        }
+        let gpu = self.gpu.as_ref().unwrap();
+        let can = screen.get_capabilities(&gpu.adapter);
+        // Colours are already prepared for the monitor, so no sRGB conversion.
+        let format = can.formats.iter().copied().find(|f| matches!(f, wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Rgba8Unorm));
+        let format = format.or(can.formats.first().copied()).ok_or("this graphics card cannot draw on the desktop")?;
+        if self.show.as_ref().is_none_or(|(f, _)| *f != format) {
+            self.show = Some((format, gpu.show_pipeline(format)));
+        }
+        screen.configure(
+            &gpu.device,
+            &wgpu::SurfaceConfiguration {
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                format,
+                width: pixels.0,
+                height: pixels.1,
+                // Never wait for the monitor here: `waiting` keeps the pace.
+                present_mode: if can.present_modes.contains(&wgpu::PresentMode::Mailbox) { wgpu::PresentMode::Mailbox } else { wgpu::PresentMode::Fifo },
+                desired_maximum_frame_latency: 1,
+                alpha_mode: if can.alpha_modes.contains(&wgpu::CompositeAlphaMode::Opaque) { wgpu::CompositeAlphaMode::Opaque } else { wgpu::CompositeAlphaMode::Auto },
+                view_formats: vec![],
+            },
+        );
+        match &window.viewport {
+            Some(viewport) => viewport.set_destination(window.logical.0 as i32, window.logical.1 as i32),
+            None => window.layer.wl_surface().set_buffer_scale(window.scale as i32),
+        }
+        (window.ready_for, window.shown) = (pixels, None);
+        Ok(())
+    }
+}
+
+impl CompositorHandler for App {
+    fn scale_factor_changed(&mut self, _: &Connection, _: &QueueHandle<Self>, surface: &WlSurface, scale: i32) {
+        let exact = self.scaler.is_some();
+        if let Some(window) = self.window(surface).filter(|_| !exact) {
+            (window.scale, window.waiting) = (scale.max(1) as f64, None);
+        }
+    }
+
+    fn frame(&mut self, _: &Connection, _: &QueueHandle<Self>, surface: &WlSurface, _: u32) {
+        if let Some(window) = self.window(surface) {
+            window.waiting = None;
+        }
+    }
+
+    fn transform_changed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlSurface, _: Transform) {}
+    fn surface_enter(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlSurface, _: &WlOutput) {}
+    fn surface_leave(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlSurface, _: &WlOutput) {}
+}
+
+impl LayerShellHandler for App {
+    fn closed(&mut self, _: &Connection, _: &QueueHandle<Self>, layer: &LayerSurface) {
+        self.windows.retain(|w| w.layer != *layer);
+        self.retired.retain(|w| w.layer != *layer);
+    }
+
+    fn configure(&mut self, _: &Connection, _: &QueueHandle<Self>, layer: &LayerSurface, new: LayerSurfaceConfigure, _: u32) {
+        if let Some(window) = self.window(layer.wl_surface())
+            && new.new_size.0 > 0
+            && new.new_size.1 > 0
+        {
+            // Draw soon: after a change of size the desktop waits for a new picture.
+            (window.logical, window.waiting, window.shown) = (new.new_size, None, None);
+        }
+    }
+}
+
+impl OutputHandler for App {
+    fn output_state(&mut self) -> &mut OutputState {
+        &mut self.outputs
+    }
+
+    fn new_output(&mut self, _: &Connection, _: &QueueHandle<Self>, output: WlOutput) {
+        self.add_window(output);
+        self.rebuild_at = Some(Instant::now() + LET_OTHERS_START);
+    }
+
+    fn update_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: WlOutput) {}
+
+    fn output_destroyed(&mut self, _: &Connection, _: &QueueHandle<Self>, output: WlOutput) {
+        self.windows.retain(|w| w.output != output);
+        self.retired.retain(|w| w.output != output);
+    }
+}
+
+impl Dispatch<WpFractionalScaleV1, WlSurface> for App {
+    fn event(app: &mut Self, _: &WpFractionalScaleV1, event: wp_fractional_scale_v1::Event, surface: &WlSurface, _: &Connection, _: &QueueHandle<Self>) {
+        if let wp_fractional_scale_v1::Event::PreferredScale { scale } = event
+            && let Some(window) = app.window(surface)
+        {
+            (window.scale, window.waiting) = (scale as f64 / 120.0, None);
+        }
+    }
+}
+
+/// These have no events.
+macro_rules! silent {
+    ($($kind:ty),*) => {$(
+        impl Dispatch<$kind, ()> for App {
+            fn event(_: &mut Self, _: &$kind, _: <$kind as Proxy>::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
+        }
+    )*};
+}
+silent!(WpViewporter, WpViewport, WpFractionalScaleManagerV1);
+
+delegate_compositor!(App);
+delegate_output!(App);
+delegate_layer!(App);
+delegate_registry!(App);
+
+impl ProvidesRegistryState for App {
+    fn registry(&mut self) -> &mut RegistryState {
+        &mut self.registry
+    }
+    registry_handlers![OutputState];
+}

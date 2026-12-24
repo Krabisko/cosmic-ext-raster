@@ -1,0 +1,128 @@
+// Pixels of the wallpaper: characters over two-coloured cells, soft light, vignette, panels.
+
+struct Cell { fg: vec3f, ch: f32, top: vec3f, pad0: f32, low: vec3f, pad1: f32, light: vec3f, water: f32 }
+
+struct Shape {
+    rows: u32,
+    cols: u32,
+    cw: u32,       // pixels per character
+    ch: u32,
+    skip: u32,     // pixels of the first row that are above the screen
+    height: u32,
+    glow: f32,     // 0 or 1
+    vignette: f32,
+}
+
+@group(0) @binding(0) var<uniform> shape: Shape;
+@group(0) @binding(1) var<storage, read> cells: array<Cell>;
+@group(0) @binding(2) var<storage, read> extra: array<vec4f>; // light of the clock
+
+// -- light is blurred twice, a little and a lot, on the grid of characters --
+
+@group(1) @binding(0) var<storage, read_write> half_done: array<vec4f>;
+@group(1) @binding(1) var<storage, read_write> spread: array<vec4f>;
+
+fn bell(d: i32, s: f32) -> f32 {
+    let x = f32(d) / s;
+    return exp(-0.5 * x * x) / (s * 2.5066283);
+}
+
+@compute @workgroup_size(64)
+fn across(@builtin(global_invocation_id) id: vec3u) {
+    let n = shape.rows * shape.cols;
+    if id.x >= n { return; }
+    let c = i32(id.x % shape.cols);
+    let start = id.x - u32(c);
+    var near = vec3f(0);
+    var wide = vec3f(0);
+    for (var x = max(c - 40, 0); x <= min(c + 40, i32(shape.cols) - 1); x++) {
+        let i = start + u32(x);
+        let light = min(cells[i].light + extra[i].rgb, vec3f(400));
+        wide += light * bell(x - c, 10.0);
+        if abs(x - c) <= 10 { near += light * bell(x - c, 2.4); }
+    }
+    half_done[id.x * 2] = vec4f(near, 0);
+    half_done[id.x * 2 + 1] = vec4f(wide, 0);
+}
+
+@compute @workgroup_size(64)
+fn down(@builtin(global_invocation_id) id: vec3u) {
+    let n = shape.rows * shape.cols;
+    if id.x >= n { return; }
+    let r = i32(id.x / shape.cols);
+    let c = id.x % shape.cols;
+    var near = vec3f(0);
+    var wide = vec3f(0);
+    for (var y = max(r - 20, 0); y <= min(r + 20, i32(shape.rows) - 1); y++) {
+        let i = (u32(y) * shape.cols + c) * 2;
+        wide += half_done[i + 1].rgb * bell(y - r, 5.0);
+        if abs(y - r) <= 5 { near += half_done[i].rgb * bell(y - r, 1.2); }
+    }
+    let sum = min(near, vec3f(255)) * 0.5 + min(wide, vec3f(255)) * 1.5;
+    spread[id.x] = vec4f(min(sum, vec3f(230)) * shape.glow, 0);
+}
+
+// -- the picture --
+
+@group(1) @binding(2) var<storage, read> light: array<vec4f>;
+@group(1) @binding(3) var atlas: texture_2d<f32>;
+@group(1) @binding(4) var panels: texture_2d<f32>;
+
+@vertex
+fn corner(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+    return vec4f(f32((i << 1) & 2) * 2 - 1, f32(i & 2) * 2 - 1, 0, 1);
+}
+
+fn light_at(r: i32, c: i32) -> vec3f {
+    let row = u32(clamp(r, 0, i32(shape.rows) - 1));
+    return light[row * shape.cols + u32(clamp(c, 0, i32(shape.cols) - 1))].rgb;
+}
+
+@fragment
+fn picture(@builtin(position) at: vec4f) -> @location(0) vec4f {
+    let x = u32(at.x);
+    let y = u32(at.y);
+    let py = y + shape.skip;
+    let r = py / shape.ch;
+    let c = x / shape.cw;
+    let gy = py % shape.ch;
+    let cell = cells[r * shape.cols + c];
+
+    let back = select(cell.top, cell.low, gy * 2 >= shape.ch);
+    let ink = textureLoad(atlas, vec2u(u32(cell.ch) * shape.cw + x % shape.cw, gy), 0).r;
+    var v = mix(back, cell.fg, ink);
+
+    let place = vec2f((f32(x) + 0.5) / f32(shape.cw), (f32(py) + 0.5) / f32(shape.ch)) - 0.5;
+    let low = floor(place);
+    let part = place - low;
+    let lc = i32(low.x);
+    let lr = i32(low.y);
+    let l = mix(mix(light_at(lr, lc), light_at(lr, lc + 1), part.x), mix(light_at(lr + 1, lc), light_at(lr + 1, lc + 1), part.x), part.y);
+    v += l * (1 - v / 255);
+
+    let dx = 2 * f32(c) / f32(shape.cols) - 1;
+    let dy = 2 * f32(y) / f32(shape.height) - 1;
+    let e = dx * dx * 0.55 + dy * dy * 0.45;
+    v = clamp(v * (1 - 0.34 * e * e * shape.vignette), vec3f(0), vec3f(255)) / 255;
+
+    let over = textureLoad(panels, vec2u(x, y), 0);
+    return vec4f(over.rgb + v * (1 - over.a), 1);
+}
+
+// -- the finished picture onto a monitor --
+
+@group(0) @binding(0) var finished: texture_2d<f32>;
+@group(0) @binding(1) var smooth_sampler: sampler;
+
+struct Spot { @builtin(position) at: vec4f, @location(0) uv: vec2f }
+
+@vertex
+fn sheet(@builtin(vertex_index) i: u32) -> Spot {
+    let p = vec2f(f32((i << 1) & 2), f32(i & 2));
+    return Spot(vec4f(p.x * 2 - 1, 1 - p.y * 2, 0, 1), p);
+}
+
+@fragment
+fn show(spot: Spot) -> @location(0) vec4f {
+    return vec4f(textureSample(finished, smooth_sampler, spot.uv).rgb, 1);
+}

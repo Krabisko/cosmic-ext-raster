@@ -1,0 +1,231 @@
+//! config.toml. Comments and unknown keys in the file are kept.
+
+use crate::config_file;
+use std::{fs, io, path::Path};
+use toml_edit::{DocumentMut, Item, TomlError, value};
+
+macro_rules! switches {
+    ($($(#[$doc:meta])* $key:ident = $default:literal,)*) => {
+        /// Everything that can be turned on and off; each one is a key in config.toml.
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct Switches { $($(#[$doc])* pub $key: bool,)* }
+
+        impl Default for Switches {
+            fn default() -> Self { Self { $($key: $default,)* } }
+        }
+
+        impl Switches {
+            pub const KEYS: &[&str] = &[$(stringify!($key),)*];
+
+            pub fn get(&self, key: &str) -> bool {
+                match key { $(stringify!($key) => self.$key,)* _ => false }
+            }
+
+            pub fn set(&mut self, key: &str, on: bool) {
+                match key { $(stringify!($key) => self.$key = on,)* _ => {} }
+            }
+        }
+    };
+}
+
+switches! {
+    show_clock = true,
+    show_seconds = true,
+    show_date = true,
+    show_system = true,
+    show_weather = true,
+    // rows of the system panel
+    show_cpu = true,
+    show_cpu_details = false,
+    show_cores = false,
+    show_gpu = true,
+    show_gpu_details = false,
+    show_ram = true,
+    show_swap = false,
+    show_disk = false,
+    show_network = false,
+    show_uptime = false,
+    show_temperatures = true,
+    show_graphs = true,
+    show_power_profile = true,
+    show_game = true,
+    // rows of the weather panel
+    show_weather_details = true,
+    show_sun_times = true,
+    show_season = true,
+    // the scene
+    weather_effects = true,
+    seasons = true,
+    day_night = true,
+    particles = true,
+    glow = true,
+    vignette = true,
+    // motion
+    animate = true,
+    animate_while_gaming = false,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Config {
+    pub city: String,
+    /// Follow the last Steam game played, if there is a scene for it.
+    pub game_sync: bool,
+    /// The chosen scene; also used when the game has none.
+    pub scene: String,
+    pub clock_in_corner: bool,
+    pub bottom_margin: i64,
+    pub font: String,
+    pub fps_performance: i64,
+    pub fps_balanced: i64,
+    pub on: Switches,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            city: String::new(),
+            game_sync: true,
+            scene: "default".into(),
+            clock_in_corner: false,
+            bottom_margin: 80,
+            font: "JetBrainsMono NFM".into(),
+            fps_performance: 30,
+            fps_balanced: 15,
+            on: Switches::default(),
+        }
+    }
+}
+
+impl Config {
+    pub fn parse(text: &str) -> Result<Self, TomlError> {
+        let doc: DocumentMut = text.parse()?;
+        let d = Self::default();
+        let string = |key: &str| doc.get(key).and_then(Item::as_str).map(str::to_owned);
+        let number = |key: &str, or: i64| doc.get(key).and_then(Item::as_integer).unwrap_or(or);
+        let flag = |key: &str| doc.get(key).and_then(Item::as_bool);
+        // Before `game_sync` existed, scene = "auto" followed the game and any other value did not.
+        let scene = string("scene").filter(|s| !s.is_empty());
+        let picked = scene.clone().filter(|s| s != "auto");
+        let mut on = Switches::default();
+        for key in Switches::KEYS {
+            if let Some(v) = flag(key) {
+                on.set(key, v);
+            }
+        }
+        Ok(Self {
+            city: string("city").unwrap_or_default(),
+            game_sync: flag("game_sync").unwrap_or(picked.is_none()),
+            scene: picked.unwrap_or(d.scene),
+            clock_in_corner: string("clock").is_some_and(|s| s == "bottom-right"),
+            bottom_margin: number("bottom_margin", d.bottom_margin).clamp(0, 400),
+            font: string("font").unwrap_or(d.font),
+            fps_performance: number("fps_performance", d.fps_performance).clamp(1, 60),
+            fps_balanced: number("fps_balanced", d.fps_balanced).clamp(1, 60),
+            on,
+        })
+    }
+
+    /// Put these settings into the text of an existing file.
+    pub fn apply(&self, text: &str) -> Result<String, TomlError> {
+        let mut doc: DocumentMut = text.parse()?;
+        let mut set = |key: &str, new: Item| match (doc.get_mut(key).and_then(Item::as_value_mut), new.into_value()) {
+            (Some(old), Ok(mut new)) => {
+                *new.decor_mut() = old.decor().clone(); // keeps a comment on the same line
+                *old = new;
+            }
+            (None, Ok(new)) => {
+                doc.insert(key, value(new));
+            }
+            _ => {}
+        };
+        set("city", value(self.city.trim()));
+        set("game_sync", value(self.game_sync));
+        set("scene", value(&self.scene));
+        set("clock", value(if self.clock_in_corner { "bottom-right" } else { "center" }));
+        set("bottom_margin", value(self.bottom_margin));
+        set("font", value(&self.font));
+        set("fps_performance", value(self.fps_performance));
+        set("fps_balanced", value(self.fps_balanced));
+        for key in Switches::KEYS {
+            set(key, value(self.on.get(key)));
+        }
+        Ok(doc.to_string())
+    }
+
+    pub fn load() -> Result<Self, String> {
+        Self::load_from(&config_file())
+    }
+
+    pub fn load_from(path: &Path) -> Result<Self, String> {
+        match fs::read_to_string(path) {
+            Ok(text) => Self::parse(&text).map_err(|e| format!("config.toml has a mistake: {}", e.message())),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Self::default()),
+            Err(e) => Err(format!("config.toml cannot be read: {e}")),
+        }
+    }
+
+    pub fn save(&self) -> Result<(), String> {
+        let path = config_file();
+        let old = match fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => String::new(),
+            Err(e) => return Err(format!("config.toml cannot be read: {e}")),
+        };
+        let new = self.apply(&old).map_err(|e| format!("config.toml has a mistake: {}", e.message()))?;
+        let tmp = path.with_extension("toml.tmp");
+        fs::create_dir_all(path.parent().unwrap())
+            .and_then(|()| fs::write(&tmp, new))
+            .and_then(|()| fs::rename(&tmp, &path))
+            .map_err(|e| format!("Settings could not be saved: {e}"))
+    }
+
+    /// Frames per second for a power profile; 0 = the picture stands still.
+    pub fn frame_rate(&self, profile: Option<&str>, playing: bool) -> i64 {
+        if !self.on.animate || profile == Some("power-saver") || (playing && !self.on.animate_while_gaming) {
+            return 0;
+        }
+        if profile == Some("performance") { self.fps_performance } else { self.fps_balanced }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keeps_comments_and_other_keys() {
+        let text = "# my city\ncity = \"\" # note\nmine = \"Hack\"\n";
+        let mut config = Config { city: "Košice".into(), fps_balanced: 20, ..Config::default() };
+        config.on.show_disk = true;
+        config.on.glow = false;
+        let out = config.apply(text).unwrap();
+        assert!(out.contains("# my city\ncity = \"Košice\" # note\nmine = \"Hack\"\n"), "{out}");
+        assert_eq!(Config::parse(&out).unwrap(), config);
+    }
+
+    #[test]
+    fn defaults_fill_missing_values() {
+        assert_eq!(Config::parse("").unwrap(), Config::default());
+        assert!(Config::parse("city = ").is_err());
+        assert_eq!(Config::parse("fps_balanced = 900\nshow_cpu = 3").unwrap().fps_balanced, 60);
+    }
+
+    #[test]
+    fn old_files_keep_their_meaning() {
+        let read = |text: &str| Config::parse(text).map(|c| (c.game_sync, c.scene)).unwrap();
+        assert_eq!(read("scene = \"auto\""), (true, "default".into()));
+        assert_eq!(read("scene = \"1657630\""), (false, "1657630".into()));
+        assert_eq!(read("scene = \"cosmos\"\ngame_sync = true"), (true, "cosmos".into()));
+    }
+
+    #[test]
+    fn frame_rate_follows_the_power_profile() {
+        let mut c = Config::default();
+        assert_eq!((c.frame_rate(Some("performance"), false), c.frame_rate(Some("balanced"), false), c.frame_rate(None, false)), (30, 15, 15));
+        assert_eq!((c.frame_rate(Some("power-saver"), false), c.frame_rate(Some("performance"), true)), (0, 0));
+        c.on.animate_while_gaming = true;
+        assert_eq!(c.frame_rate(Some("performance"), true), 30);
+        c.on.animate = false;
+        assert_eq!(c.frame_rate(Some("performance"), false), 0);
+    }
+}
