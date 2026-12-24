@@ -2,8 +2,8 @@
 
 use crate::canvas::{mix, scale};
 use crate::metrics::{HISTORY, short};
-use crate::painter::{Data, Size};
-use crate::scene::{COLS, Rgb};
+use crate::painter::{Data, Grid};
+use crate::scene::Rgb;
 use crate::times::{Phase, Season};
 use crate::weather::{Icon, Weather, describe};
 use crate::world::tone;
@@ -29,6 +29,31 @@ fn picture(icon: Icon, night: bool) -> [&'static str; 5] {
         Icon::Rain => ["    .--.   ", " .-(    )-.", "(__________)", "  / / / /  ", " / / / /   "],
         Icon::Snow => ["    .--.   ", " .-(    )-.", "(__________)", "  *  *  *  ", "    *  *   "],
         Icon::Storm => ["    .--.   ", " .-(    )-.", "(__________)", "  / /_ / / ", " /  / / /  "],
+    }
+}
+
+/// The same as pixels; `pixel_color` knows the letters.
+fn pixel_picture(icon: Icon, night: bool) -> [&'static str; 9] {
+    match icon {
+        Icon::Clear if night => ["   mmm    ", "  mm    s ", " mm       ", " mm       ", " mm       ", " mmm   m  ", "  mmmmmm  ", "   mmmm   ", "        s "],
+        Icon::Clear => ["    y     ", " y     y  ", "   yyy    ", "  yyyyy   ", "y yyyyy y ", "  yyyyy   ", "   yyy    ", " y     y  ", "    y     "],
+        Icon::Partly => ["  y  y    ", "   yyy    ", " yyyyy w  ", "  yyywwww ", " yyywwwwww", "  wwwwwwww", " wwwwwwwww", " ggggggggg", "          "],
+        Icon::Cloud => ["          ", "    www   ", "   wwwww  ", " wwwwwwww ", "wwwwwwwwww", "wwwwwwwwww", "gggggggggg", " gggggggg ", "          "],
+        Icon::Fog => ["          ", " gggggggg ", "          ", "ggggggg gg", "          ", "gg ggggggg", "          ", " gggggggg ", "          "],
+        Icon::Rain => ["    ggg   ", "  gggggg  ", " gggggggg ", "gggggggggg", "          ", " b  b  b  ", " b  b  b  ", "  b  b  b ", "  b  b  b "],
+        Icon::Snow => ["    www   ", "  wwwwww  ", " wwwwwwww ", "gggggggggg", "          ", " s   s   s", "   s   s  ", " s   s   s", "   s   s  "],
+        Icon::Storm => ["    ggg   ", "  gggggg  ", " gggggggg ", "gggggggggg", "    yy    ", " b yy   b ", "  yyyy    ", " b yy  b  ", "   y      "],
+    }
+}
+
+fn pixel_color(ch: u8) -> Rgb {
+    match ch {
+        b'y' => [255.0, 214.0, 96.0],
+        b'm' => [232.0, 232.0, 208.0],
+        b'w' => [226.0, 234.0, 246.0],
+        b'g' => [146.0, 160.0, 186.0],
+        b'b' => [110.0, 170.0, 255.0],
+        _ => [250.0, 252.0, 255.0],
     }
 }
 
@@ -101,19 +126,20 @@ enum Row {
 
 struct Pen<'a> {
     cr: &'a Context,
-    size: Size,
+    size: Grid,
     color: Rgb,
     accent: Rgb,
     height: f64,
     /// Pixels per unit.
     k: f64,
     light: Vec<[f32; 4]>,
+    pixels: bool,
 }
 
 type Drawn = Result<(), cairo::Error>;
 
 impl Overlay {
-    pub fn draw(size: Size, facts: &Facts) -> Result<Self, cairo::Error> {
+    pub fn draw(size: Grid, facts: &Facts) -> Result<Self, cairo::Error> {
         let mut surface = ImageSurface::create(Format::ARgb32, size.width as i32, size.height as i32)?;
         let k = size.width as f64 / 1920.0;
         let light = {
@@ -129,7 +155,8 @@ impl Overlay {
                 accent: facts.accent.unwrap_or(tone.accent),
                 height: size.height as f64 / k,
                 k,
-                light: vec![[0.0; 4]; size.rows * COLS],
+                light: vec![[0.0; 4]; size.rows * size.cols],
+                pixels: facts.config.pixels,
             };
             let on = &facts.config.on;
             let bottom = pen.height * (1.0 - facts.config.bottom_margin as f64 / size.logical_height as f64) - 8.0;
@@ -262,6 +289,38 @@ impl Pen<'_> {
         self.cr.show_text(text)
     }
 
+    /// Characters used as shapes, not to be read: drawn as blocks in the pixel style.
+    fn shapes(&self, x: f64, y: f64, text: &str, rgb: Rgb, alpha: f64) -> Drawn {
+        if !self.pixels {
+            return self.text(x, y, text, rgb, alpha);
+        }
+        self.source(rgb, alpha);
+        for (i, ch) in text.bytes().enumerate() {
+            let (left, top, w, h) = match ch {
+                b'#' => (0.0, 3.0, 7.0, 11.0),
+                b'=' => (0.0, 5.0, 8.0, 7.0),
+                b'>' => (0.0, 3.0, 5.0, 11.0),
+                b'-' => (0.0, 8.0, 8.0, 2.0),
+                b'.' => (0.0, 7.0, 7.0, 4.0),
+                b'[' | b']' => (3.0, 3.0, 2.0, 11.0),
+                _ => continue,
+            };
+            self.cr.rectangle(x + i as f64 * TW + left, y + top, w, h);
+        }
+        self.cr.fill()
+    }
+
+    /// One reading from 0 to 8, as a character from `ramp` or as a bar.
+    fn level(&self, x: f64, y: f64, level: usize, ramp: &str, rgb: Rgb, alpha: f64) -> Drawn {
+        if !self.pixels {
+            return self.text(x, y, &ramp[level..][..1], rgb, alpha);
+        }
+        let h = 2.0 + level as f64 * 1.5;
+        self.source(rgb, alpha);
+        self.cr.rectangle(x, y + 15.0 - h, TW - 1.0, h);
+        self.cr.fill()
+    }
+
     fn panel(&self, x: f64, y: f64, lines: usize, title: &str) -> Drawn {
         let (cr, h) = (self.cr, lines as f64 * TH);
         cr.new_path();
@@ -275,6 +334,17 @@ impl Pen<'_> {
         fill.add_color_stop_rgba(1.0, 0.015, 0.02, 0.05, 0.92);
         cr.set_source(&fill)?;
         cr.fill()?;
+        if self.pixels {
+            self.source(self.accent, 0.8);
+            for (left, top, w, h) in [(4.0, 8.0, WIDE - 8.0, 3.0), (4.0, h - 11.0, WIDE - 8.0, 3.0), (1.0, 11.0, 3.0, h - 22.0), (WIDE - 4.0, 11.0, 3.0, h - 22.0)] {
+                cr.rectangle(x + left, y + top, w, h);
+            }
+            cr.fill()?;
+            cr.set_source_rgb(0.04, 0.055, 0.12);
+            cr.rectangle(x + 4.0 * TW, y, (title.len() + 2) as f64 * TW, TH);
+            cr.fill()?;
+            return self.text(x + 5.0 * TW, y, title, self.color, 1.0);
+        }
         let edge = "-".repeat(PANEL - 2);
         self.text(x, y, &format!(".{edge}."), self.accent, 0.75)?;
         for r in 1..lines - 1 {
@@ -316,8 +386,8 @@ impl Pen<'_> {
                     let group = cores.len().div_ceil(56);
                     for (k, some) in cores.chunks(group).enumerate() {
                         let load = some.iter().sum::<f64>() / some.len() as f64 / 100.0;
-                        let ch = &"._-:=+*#@"[(load * 8.0).round() as usize..][..1];
-                        self.text(x + (7 + k) as f64 * TW, top, ch, heat(load), 0.55 + 0.45 * load)?;
+                        let level = (load * 8.0).round() as usize;
+                        self.level(x + (7 + k) as f64 * TW, top, level, "._-:=+*#@", heat(load), 0.55 + 0.45 * load)?;
                     }
                 }
                 Row::Meter { name, load, text, past } => {
@@ -328,16 +398,16 @@ impl Pen<'_> {
                         continue;
                     };
                     let n = (load / 100.0 * 20.0).round().clamp(0.0, 20.0) as usize;
-                    self.text(x + 6.0 * TW, top, &format!("[{}]", " ".repeat(20)), self.color, 0.6)?;
-                    self.text(x + (7 + n) as f64 * TW, top, &".".repeat(20 - n), self.color, 0.3)?;
+                    self.shapes(x + 6.0 * TW, top, &format!("[{}]", " ".repeat(20)), self.color, 0.6)?;
+                    self.shapes(x + (7 + n) as f64 * TW, top, &".".repeat(20 - n), self.color, 0.3)?;
                     for k in 0..n {
-                        self.text(x + (7 + k) as f64 * TW, top, "#", heat(k as f64 / 19.0), 1.0)?;
+                        self.shapes(x + (7 + k) as f64 * TW, top, "#", heat(k as f64 / 19.0), 1.0)?;
                     }
                     self.text(x + 29.0 * TW, top, text, self.color, 1.0)?;
                     for (k, load) in past.iter().enumerate() {
                         // recent use, newest on the right
                         let level = ((load / 100.0 * 9.0 + 0.5) as usize).min(8);
-                        self.text(x + (50 + HISTORY - past.len() + k) as f64 * TW, top, &"_.:-=+*#@"[level..][..1], self.accent, 0.35 + 0.65 * (HISTORY - past.len() + k + 1) as f64 / HISTORY as f64)?;
+                        self.level(x + (50 + HISTORY - past.len() + k) as f64 * TW, top, level, "_.:-=+*#@", self.accent, 0.35 + 0.65 * (HISTORY - past.len() + k + 1) as f64 / HISTORY as f64)?;
                     }
                 }
             }
@@ -372,8 +442,18 @@ impl Pen<'_> {
             _ => [205.0, 222.0, 245.0],
         };
         let night = !(facts.sun.0..=facts.sun.1).contains(&Weather::hour(facts.weather, now));
-        for (i, line) in picture(icon, night).iter().enumerate() {
-            self.text(x + 3.0 * TW, y + (1.7 + i as f64) * TH, line, rgb, 1.0)?;
+        if self.pixels {
+            for (r, line) in pixel_picture(icon, night).iter().enumerate() {
+                for (c, ch) in line.bytes().enumerate().filter(|(_, ch)| *ch != b' ') {
+                    self.source(pixel_color(ch), 1.0);
+                    self.cr.rectangle(x + 4.0 * TW + c as f64 * 9.0, y + 1.9 * TH + r as f64 * 9.0, 9.0, 9.0);
+                    self.cr.fill()?;
+                }
+            }
+        } else {
+            for (i, line) in picture(icon, night).iter().enumerate() {
+                self.text(x + 3.0 * TW, y + (1.7 + i as f64) * TH, line, rgb, 1.0)?;
+            }
         }
         let age = now.timestamp() - w.at;
         let old = if age > 3000 { format!(" (old, {}h)", (age as f64 / 3600.0).round()) } else { String::new() };
@@ -430,11 +510,16 @@ impl Pen<'_> {
             let off = if shadow { 5.0 } else { 0.0 };
             if shadow { self.source(scale(self.accent, 0.35), 0.8) } else { cr.set_source(&shade)? }
             for (bx, by) in &blocks {
+                if self.pixels {
+                    cr.rectangle(bx + off, by + off, bw, bh);
+                    continue;
+                }
                 for k in 0..sy {
                     cr.move_to(bx + off, by + off + (k as f64 + 0.76) * TH);
                     cr.show_text(&hashes)?;
                 }
             }
+            cr.fill()?;
         }
         // The same blocks as light on the grid of the scene.
         let (cell_w, cell_h) = (self.size.cw as f64 / self.k, self.size.ch as f64 / self.k);
@@ -444,8 +529,8 @@ impl Pen<'_> {
         for (bx, by) in &blocks {
             let (r0, c0) = (((by + offset) / cell_h) as usize, (bx / cell_w) as usize);
             for r in r0..(r0 + (bh / cell_h).round() as usize).min(self.size.rows) {
-                for c in c0..(c0 + (bw / cell_w).round() as usize).min(COLS) {
-                    self.light[r * COLS + c] = [light[0], light[1], light[2], 0.0];
+                for c in c0..(c0 + (bw / cell_w).round() as usize).min(self.size.cols) {
+                    self.light[r * self.size.cols + c] = [light[0], light[1], light[2], 0.0];
                 }
             }
         }
@@ -465,12 +550,12 @@ impl Pen<'_> {
         if on.show_seconds {
             if facts.moving {
                 let done = (now.second().min(59) as f64 / 59.0 * (n - 1) as f64).round() as usize;
-                self.text(bar, y, &format!("[{}]", " ".repeat(n)), self.accent, 0.7)?;
-                self.text(bar + (2 + done) as f64 * TW, y, &"-".repeat(n - 1 - done), self.color, 0.25)?;
-                self.text(bar + TW, y, &"=".repeat(done), self.accent, 1.0)?;
-                self.text(bar + (1 + done) as f64 * TW, y, ">", self.color, 1.0)?;
+                self.shapes(bar, y, &format!("[{}]", " ".repeat(n)), self.accent, 0.7)?;
+                self.shapes(bar + (2 + done) as f64 * TW, y, &"-".repeat(n - 1 - done), self.color, 0.25)?;
+                self.shapes(bar + TW, y, &"=".repeat(done), self.accent, 1.0)?;
+                self.shapes(bar + (1 + done) as f64 * TW, y, ">", self.color, 1.0)?;
             } else {
-                self.text(bar, y, &"-".repeat(n + 2), self.accent, 0.5)?;
+                self.shapes(bar, y, &"-".repeat(n + 2), self.accent, 0.5)?;
             }
             y += 1.15 * TH;
         }
@@ -478,9 +563,29 @@ impl Pen<'_> {
     }
 }
 
+/// The characters from `!` to `~`, 3 wide and 5 high: each digit is one row of dots, as in `chmod`.
+pub const TINY: &str = "22202 55000 57575 36736 51245 25253 22000 12221 42224 05250 02720 00024 00700 00002 11244
+    75557 26227 71747 71717 55711 74717 74757 71122 75757 75717 02020 02024 12421 07070 42124 71202
+    75547 25755 65656 34443 65556 74647 74644 34553 55755 72227 11152 55655 44447 57755 57775 25552
+    65644 25573 65655 34216 72222 55557 55552 55775 55255 55222 71247 64446 44211 31113 25000 00007
+    42000 06357 44656 03443 13553 03563 12722 03536 44655 20222 10152 45665 62227 07755 06555 02552
+    06564 03531 03444 03216 27221 05553 05552 05577 05225 05536 07367 12621 22222 42324 03600";
+
 /// Characters 0..128 side by side, `cw` x `ch` pixels each, as one byte per pixel.
 pub fn atlas(font: &str, cw: usize, ch: usize) -> Result<Vec<u8>, cairo::Error> {
     let mut out = vec![0; 128 * cw * ch];
+    if cw <= 4 {
+        // No outline font can be read at this size: use letters drawn by hand.
+        let top = (ch.saturating_sub(5)) / 2;
+        for (code, rows) in (33..127).zip(TINY.split_ascii_whitespace()) {
+            for (r, bits) in rows.bytes().enumerate() {
+                for c in (0..3.min(cw)).filter(|c| (bits - b'0') >> (2 - c) & 1 == 1) {
+                    out[((top + r).min(ch - 1) * 128 + code) * cw + c] = 255;
+                }
+            }
+        }
+        return Ok(out);
+    }
     for code in 33..127u8 {
         let mut surface = ImageSurface::create(Format::A8, cw as i32, ch as i32)?;
         {

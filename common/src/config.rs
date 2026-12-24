@@ -72,6 +72,8 @@ pub struct Config {
     pub game_sync: bool,
     /// The chosen scene; also used when the game has none.
     pub scene: String,
+    /// Coloured squares instead of characters.
+    pub pixels: bool,
     pub clock_in_corner: bool,
     pub bottom_margin: i64,
     pub font: String,
@@ -86,6 +88,7 @@ impl Default for Config {
             city: String::new(),
             game_sync: true,
             scene: "default".into(),
+            pixels: false,
             clock_in_corner: false,
             bottom_margin: 80,
             font: "JetBrainsMono NFM".into(),
@@ -116,6 +119,7 @@ impl Config {
             city: string("city").unwrap_or_default(),
             game_sync: flag("game_sync").unwrap_or(picked.is_none()),
             scene: picked.unwrap_or(d.scene),
+            pixels: string("style").is_some_and(|s| s == "pixels"),
             clock_in_corner: string("clock").is_some_and(|s| s == "bottom-right"),
             bottom_margin: number("bottom_margin", d.bottom_margin).clamp(0, 400),
             font: string("font").unwrap_or(d.font),
@@ -141,6 +145,7 @@ impl Config {
         set("city", value(self.city.trim()));
         set("game_sync", value(self.game_sync));
         set("scene", value(&self.scene));
+        set("style", value(if self.pixels { "pixels" } else { "ascii" }));
         set("clock", value(if self.clock_in_corner { "bottom-right" } else { "center" }));
         set("bottom_margin", value(self.bottom_margin));
         set("font", value(&self.font));
@@ -202,6 +207,7 @@ mod tests {
         let text = "# my city\ncity = \"\" # note\nmine = \"Hack\"\n";
         let mut config = Config { city: "Košice".into(), fps_balanced: 20, ..Config::default() };
         config.on.show_disk = true;
+        config.pixels = true;
         config.on.glow = false;
         let out = config.apply(text).unwrap();
         assert!(out.contains("# my city\ncity = \"Košice\" # note\nmine = \"Hack\"\n"), "{out}");

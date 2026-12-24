@@ -8,6 +8,7 @@ Live wallpapers made of coloured text characters, for the [COSMIC](https://syste
 
 - **18 animated scenes:** a cyberpunk street, the COSMIC desktop in orbit, a black hole, an Arch Linux ice
   mountain, a Pop!_OS launch day, a quiet lake, and 12 scenes for games.
+- **Two styles:** ASCII characters or pixel art, for every scene.
 - **Follows your games, if you like:** shows the scene of the last Steam game you played.
 - **Lives with the world outside:** day and night, seasons, moon phase and the weather of your city.
 - **Clock, weather and system load,** each part with its own switch: processor and every core, graphics
@@ -42,7 +43,7 @@ Open **ASCII Wallpaper** from the launcher.
 
 | Page | What is there |
 |---|---|
-| Scene | On/off, "Follow my games", choice of scene, folder for your own scenes |
+| Scene | On/off, "Follow my games", choice of scene, ASCII or pixels, folder for your own scenes |
 | Clock and panels | Clock, seconds, date, panels, position, space for the dock |
 | Metrics | A switch for every row of the system panel |
 | Weather | Your city, and what the weather panel shows |
@@ -77,7 +78,8 @@ cosmic-ext-ascii-wallpaper --preview out.mp4 --scene arch --seconds 10
 
 | Folder | Contents |
 |---|---|
-| `wallpaper/` | The wallpaper: scene logic, sources, shaders, windows |
+| `wallpaper/` | The wallpaper: sources, panels, shaders, windows |
+| `wallpaper/src/world/` | The picture: `layers` of a scene file, `sky`, `weather`, `seasons`, `particles` |
 | `settings/` | The settings app (libcosmic) |
 | `common/` | Settings file and scene search, used by both |
 | `scenes/` | Bundled scenes; made by `python art/make_scenes.py` (needs numpy and pillow) |

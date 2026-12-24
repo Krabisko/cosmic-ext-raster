@@ -284,8 +284,8 @@ def cosmic():
     with s.move("static", glow=0.05):
         window(x, y, 200, 118, True)
     s.text(x + 6, y + 4, "Terminal", (215, 225, 240))
-    s.text(x + 9, y + 18, ["~ > cargo build --release", "  Compiling libcosmic", "  Compiling cosmic-comp", "  Compiling cosmic-panel", "   Finished in 42.0s", "",
-                           "~ > echo $XDG_CURRENT_DESKTOP", "COSMIC", "", "~ > just install", "install: done", "", "~ > uptime --in-orbit", "up 1138 days, 4 users", "~ > _"],
+    s.text(x + 9, y + 18, ["~ > cargo build --release", "  Compiling libcosmic", "  Compiling cosmic-comp", "   Finished in 42.0s", "",
+                           "~ > echo $XDG_CURRENT_DESKTOP", "COSMIC", "", "~ > uptime --in-orbit", "up 1138 days, 4 users", "~ > _"],
            (130, 235, 200), "type", speed=16, hold=14, glow=0.12)
     # settings with switches
     x, y = 26, 178
@@ -520,13 +520,13 @@ def arch():
         s.frames(1.5, [lambda k=k, x=x, y=y, a=a: penguin(x, y - 3 * a, k, a) for a in (0, 1)], cover="off")
     # sign
     s.rect(520, 440, 5, 44, (110, 76, 52))
-    s.rect(494, 430, 60, 22, (166, 116, 74), (120, 80, 52))
-    s.text(501, 436, ["I use Arch", "   btw"], (255, 250, 235), glow=0.1)
+    s.rect(488, 426, 72, 26, (166, 116, 74), (120, 80, 52))
+    s.text(494, 430, ["I use Arch", "   btw"], (255, 250, 235), glow=0.1)
 
     # package manager
     x, y = 30, 156
-    s.rect(x - 3, y - 3, 200, 112, (60, 150, 200))
-    s.rect(x, y, 194, 106, (8, 18, 32), (6, 12, 24))
+    s.rect(x - 3, y - 3, 200, 136, (60, 150, 200))
+    s.rect(x, y, 194, 130, (8, 18, 32), (6, 12, 24))
     s.rect(x, y, 194, 12, (22, 60, 92))
     s.text(x + 6, y + 4, "archie: ~", (200, 232, 250))
     s.text(x + 9, y + 18, ["$ sudo pacman -Syu", ":: Synchronizing databases", " core         100%", " extra        100%", " multilib     100%", ":: Starting full upgrade",

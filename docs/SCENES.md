@@ -17,6 +17,13 @@ reloads a changed file within a few seconds.
 320 columns (0 to 319) by 88 rows (0 to 87), row 0 at the top. A character is twice as high as wide,
 so a circle is twice as many columns wide as it is rows high. Only plain ASCII from space to `~`.
 
+A finer grid is possible: `cols: 480` in the header gives 480 columns by 132 rows, `cols: 640` gives
+640 by 176. On a 1920 pixel wide screen a character is then 4 or 3 pixels wide instead of 6. 4 is the
+least that can still be told apart, so 480 is right for characters and 640 for the pixel style. The
+bundled scenes come in both; the one for pixels is in a folder `pixels` beside the other, with the
+same name. By hand, 320 is plenty. `r`, `c`, distances and speeds of layers count in the scene's own
+characters; the place of `smoke@column,row` always counts on the usual grid of 320 by 88.
+
 These parts are covered: the clock by columns 85 to 235, rows 23 to 50; the panels by columns 4 to 96
 and 224 to 316, rows 67 to 81 (from row 55 with all metrics on). Put the important things between
 them and at the sides.
@@ -58,6 +65,7 @@ One `key: value` per line, before the first `---`. All are optional.
 
 | Key | Meaning |
 |---|---|
+| `cols` | Width of the grid, 160 to 960; 320 if it is not there |
 | `title` | Name in the settings app |
 | `game` | Name of the game, if the scene is for one |
 | `author` | You |
@@ -65,9 +73,11 @@ One `key: value` per line, before the first `---`. All are optional.
 | `back` | Own background: three colours for top, middle and horizon, `#102030 #203040 #405060` |
 | `accent` | Colour of the clock and the panel frames |
 | `sky: off` | No sun, moon, clouds, rain or snow: for space, caves, indoors, under water. Use it with `back` |
-| `tint: off` | Colours stay the same day and night |
+| `tint: off` | Colours stay the same day and night, in any weather |
+| `tint: weather` | Only bad weather darkens the colours: for scenes with own `when=` layers |
 | `season: off` | No leaves, flowers or snow on the ground |
 | `birds: off` | No birds |
+| `clouds: own` | The scene draws its own clouds; others come only when the sky is covered |
 | `moons: own` | The scene draws its own sun or moon |
 | `stars` | Number of twinkling stars, always there: `stars: 300` |
 | `plants` | Seasonal plants from this height down, `0.9` is the lowest tenth |
@@ -99,7 +109,7 @@ the first row, and so on. That doubles the resolution of the picture.
 | `pulse` | Slowly brighter and darker | `period` 4, `amp` 0.5 |
 | `flicker` | Uneasy light: fire, old lamps | |
 | `blink` | Off for `off` seconds in every `period` | `period` 6, `off` 0.3 |
-| `type` | Characters appear one by one, then stay for `hold` seconds | `speed` 20, `hold` 8 |
+| `type` | Characters appear one by one, then stay for `hold` seconds | `speed` 20, `hold` 8, `line` (rows per line of writing, for painted letters) |
 
 Options for every kind:
 
@@ -113,7 +123,12 @@ Options for every kind:
 | `n`, `i`, `fps` | One of `n` pictures shown in turn; `i` counts from 0. Moving figures also need the same `x` and `span` (left edge and width) in all pictures |
 | `foliage=leaf`, `foliage=pine` | A tree: changes with the seasons. Brown cells are its trunk |
 | `cover=off` | No snow or leaves on this layer |
-| `when=dark` | Not shown by day |
+| `when=day`, `when=twilight`, `when=night` | Only shown then; twilight is dawn and dusk. `when=dark` is both of the last two |
+
+In the pixel style (`style = "pixels"`) every scene is drawn as squares, two per character, in the
+colours of its keys; nothing has to be changed for it. Characters in `static` and `type` layers with
+`fill=0` are taken for writing and stay readable. Look at your scene both ways:
+`--preview out.png --scene FILE --set style=pixels`.
 
 Speeds are in characters per second. `r` and `c` may lie outside the grid only for `fly` and `drop`.
 

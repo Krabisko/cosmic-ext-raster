@@ -32,19 +32,28 @@ pub struct Size {
     pub height: u32,
     /// Height in the units of the desktop, for the space kept free at the bottom.
     pub logical_height: u32,
+}
+
+/// The picture for a monitor and a scene: a whole number of pixels per character, scaled to fit when shown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Grid {
+    pub width: u32,
+    pub height: u32,
+    pub logical_height: u32,
     /// Pixels per character.
     pub cw: usize,
     pub ch: usize,
+    pub cols: usize,
     pub rows: usize,
 }
 
-impl Size {
-    /// The picture for a monitor: a whole number of pixels per character, scaled to fit when shown.
-    pub fn new(width: u32, height: u32, logical_height: u32) -> Self {
-        let cw = ((width as f64 / COLS as f64).round() as usize).max(2);
-        let wide = (cw * COLS) as u32;
-        let high = ((wide as f64 * height as f64 / width.max(1) as f64).round() as u32).max(1);
-        Self { width: wide, height: high, logical_height: logical_height.max(1), cw, ch: cw * 2, rows: (high as usize).div_ceil(cw * 2) }
+impl Grid {
+    fn new(screen: Size, cols: usize) -> Self {
+        // Rather too large than too small: scaling down keeps the characters sharper.
+        let cw = (screen.width as usize).div_ceil(cols).max(2);
+        let width = (cw * cols) as u32;
+        let height = ((width as f64 * screen.height as f64 / screen.width.max(1) as f64).round() as u32).max(1);
+        Self { width, height, logical_height: screen.logical_height.max(1), cw, ch: cw * 2, cols, rows: (height as usize).div_ceil(cw * 2) }
     }
 }
 
@@ -53,6 +62,7 @@ type Source = Option<(PathBuf, Option<SystemTime>)>;
 
 pub struct Painter {
     size: Size,
+    pub grid: Grid,
     canvas: Canvas,
     pub sheet: Option<Sheet>,
     font: String,
@@ -70,14 +80,18 @@ pub struct Painter {
 /// The scene to show: the game's own one if that is wanted and exists, else the chosen one.
 fn scene_for(config: &Config, data: &Data) -> Option<PathBuf> {
     let game = data.game.as_ref().filter(|_| config.game_sync).and_then(|g| find_scene(&g.appid));
-    game.or_else(|| find_scene(&config.scene)).or_else(|| find_scene("default"))
+    let found = game.or_else(|| find_scene(&config.scene)).or_else(|| find_scene("default"))?;
+    // The bundled scenes exist a second time, finer, for the pixel style.
+    let finer = found.parent()?.join("pixels").join(found.file_name()?);
+    Some(if config.pixels && finer.is_file() { finer } else { found })
 }
 
 impl Painter {
     pub fn new(size: Size) -> Self {
         Self {
             size,
-            canvas: Canvas::new(size.rows),
+            grid: Grid::new(size, COLS),
+            canvas: Canvas::new(0, 0, false),
             sheet: None,
             font: String::new(),
             source: None,
@@ -94,7 +108,7 @@ impl Painter {
 
     /// Look for the scene file again now and then, so that edits show up by themselves.
     fn find_scene(&mut self, config: &Config, data: &Data) {
-        let wanted = format!("{} {} {:?}", config.game_sync, config.scene, data.game.as_ref().map(|g| &g.appid));
+        let wanted = format!("{} {} {} {:?}", config.pixels, config.game_sync, config.scene, data.game.as_ref().map(|g| &g.appid));
         if wanted == self.wanted && self.looked.is_some_and(|at| at.elapsed() < Duration::from_secs(2)) {
             return;
         }
@@ -115,12 +129,14 @@ impl Painter {
     /// Update the picture for time t; returns false if nothing had to change.
     pub fn draw(&mut self, gpu: &Gpu, config: &Config, data: &Data, now: DateTime<Local>, t: f64, moving: bool) -> Result<bool, String> {
         let on = &config.on;
-        if self.sheet.is_none() || self.font != config.font {
-            self.sheet = Some(gpu.sheet(self.size, &config.font)?);
-            self.font = config.font.clone();
+        self.find_scene(config, data);
+        let grid = Grid::new(self.size, self.file.cols());
+        if self.sheet.is_none() || self.font != config.font || self.grid != grid {
+            self.sheet = Some(gpu.sheet(grid, &config.font)?);
+            (self.grid, self.font) = (grid, config.font.clone());
+            self.canvas = Canvas::new(grid.rows, grid.cols, config.pixels);
             self.overlay_key.clear();
         }
-        self.find_scene(config, data);
         let weather = data.weather.as_ref().filter(|w| !config.city.is_empty() || w.place.query.is_empty());
         let sun = Weather::sun(weather);
         let clock = Weather::hour(weather, &now);
@@ -128,12 +144,13 @@ impl Painter {
         let season = data.season.unwrap_or_else(|| Season::of(now.month(), weather.map_or(1.0, |w| w.place.lat)));
         let outside = weather.filter(|_| on.weather_effects);
         // The sun and moon move slowly, so the world is rebuilt every 10 minutes.
-        let key = format!("{phase:?} {season:?} {} {} {:?} {} {}", now.date_naive(), (clock * 6.0) as i64, outside.map(|w| (w.code, w.wind, w.temp)), on.seasons, on.particles);
+        let key = format!("{phase:?} {season:?} {} {} {:?} {} {} {}", now.date_naive(), (clock * 6.0) as i64, outside.map(|w| (w.code, w.wind, w.temp)), on.seasons, on.particles, config.pixels);
         let mut fresh = false;
         if self.world.is_none() || key != self.world_key {
             let hour = if on.day_night { clock } else { 12.0 };
-            let now = Conditions { phase, season, weather: outside.cloned(), day: now.date_naive(), hour, sun, seasons: on.seasons, particles: on.particles };
-            self.world = Some(World::new(self.size.rows, &self.file, &now));
+            let now = Conditions { phase, season, weather: outside.cloned(), day: now.date_naive(), hour, sun, seasons: on.seasons, particles: on.particles, pixels: config.pixels };
+            self.canvas.pixels = config.pixels;
+            self.world = Some(World::new(self.grid.rows, &self.file, &now));
             (self.world_key, fresh) = (key, true);
         }
         let second = (moving && on.show_seconds).then(|| now.second());
@@ -141,7 +158,7 @@ impl Painter {
         let sheet = self.sheet.as_ref().unwrap();
         if key != self.overlay_key {
             let facts = Facts { config, data, now, phase, season, sun, weather, accent: self.accent, moving };
-            gpu.set_overlay(sheet, &Overlay::draw(self.size, &facts).map_err(|e| e.to_string())?);
+            gpu.set_overlay(sheet, &Overlay::draw(self.grid, &facts).map_err(|e| e.to_string())?);
             (self.overlay_key, fresh) = (key, true);
         }
         if !fresh && self.drawn_at == Some(t) {
@@ -176,7 +193,7 @@ mod tests {
         let data = Data { game: Some(game), metrics: Some(crate::preview::made_up(22.0)), weather: Some(weather), profile: Some("balanced".into()), season: Some(Season::Autumn), ..Data::default() };
         let scene = concat!(env!("CARGO_MANIFEST_DIR"), "/../scenes/default.txt");
         let usual = Config { city: "x".into(), game_sync: false, scene: scene.into(), font: "monospace".into(), ..Config::default() };
-        let mut painter = Painter::new(Size::new(1920, 1080, 1080));
+        let mut painter = Painter::new(Size { width: 1920, height: 1080, logical_height: 1080 });
         let mut look = |config: &Config| {
             painter.draw(&gpu, config, &data, now, 22.0, true).unwrap();
             gpu.read(painter.sheet.as_ref().unwrap()).unwrap()
@@ -187,6 +204,7 @@ mod tests {
             config.on.set(key, !config.on.get(key));
             assert!(look(&config) != first, "{key} changes nothing");
         }
+        assert!(look(&Config { pixels: true, ..usual.clone() }) != first, "the style changes nothing");
         assert!(look(&usual) == first, "the picture comes back");
     }
 
@@ -203,7 +221,7 @@ mod tests {
         fs::write(&one, "sky: off\n--- layer\n####\n").unwrap();
         fs::write(&two, "sky: off\n--- layer\n@@@@@@@@\n").unwrap();
         let mut config = Config { game_sync: false, scene: one.to_str().unwrap().into(), font: "monospace".into(), ..Config::default() };
-        let mut painter = Painter::new(Size::new(640, 360, 360));
+        let mut painter = Painter::new(Size { width: 640, height: 360, logical_height: 360 });
         let (data, now) = (Data::default(), Local::now());
         let mut look = |config: &Config| {
             let new = painter.draw(&gpu, config, &data, now, 1.0, false).unwrap();

@@ -92,9 +92,12 @@ pub fn run(out: &str, args: &[String]) -> Result<(), String> {
         reader.read(&config.on)
     });
 
-    let size = Size::new(size.0, size.1, size.1);
+    let size = Size { width: size.0, height: size.1, logical_height: size.1 };
     let gpu = Gpu::new(instance(), None)?;
     let mut painter = Painter::new(size);
+    // The first picture tells the size: it depends on the scene.
+    painter.draw(&gpu, &config, &data, now, at, true)?;
+    let size = painter.grid;
     let mut frame = |data: &Data, now: DateTime<Local>, t: f64| -> Result<Vec<u8>, String> {
         painter.draw(&gpu, &config, data, now, t, true)?;
         gpu.read(painter.sheet.as_ref().unwrap())

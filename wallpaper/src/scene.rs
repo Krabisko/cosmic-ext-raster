@@ -3,8 +3,14 @@
 
 use std::collections::{HashMap, HashSet};
 
+/// Usual width of a scene. Finer ones say so with `cols:`; places and speeds of the sky,
+/// weather and particles are always meant on this grid and get scaled.
 pub const COLS: usize = 320;
-pub const SCENE_ROWS: usize = 88;
+
+/// Rows of a scene that is `cols` wide.
+pub fn scene_rows(cols: usize) -> usize {
+    cols * 88 / COLS
+}
 
 pub type Rgb = [f32; 3];
 
@@ -45,15 +51,17 @@ const KINDS: [(&str, Kind); 15] = [
     ("blink", Kind::Blink),
     ("type", Kind::Type),
 ];
+/// Widths a scene may have.
+const WIDTHS: std::ops::RangeInclusive<usize> = 160..=960;
 /// Layer options that are numbers.
-const NUMBERS: [&str; 27] = [
+const NUMBERS: [&str; 28] = [
     "r", "c", "amp", "speed", "period", "fill", "glow", "mirror", "phase", "gap", "wiggle", "x", "span", "bob", "off", "wave", "n", "i",
-    "fps", "cx", "cy", "squash", "arms", "twist", "rx", "ry", "hold",
+    "fps", "cx", "cy", "squash", "arms", "twist", "rx", "ry", "hold", "line",
 ];
 /// Layer options that are words, with what they may say.
-const WORDS: [(&str, &[&str]); 3] = [("foliage", &["leaf", "pine"]), ("when", &["dark"]), ("cover", &["off"])];
-const HEADERS: [&str; 14] =
-    ["title", "game", "colors", "plants", "particles", "sky", "season", "birds", "moons", "back", "stars", "accent", "tint", "author"];
+const WORDS: [(&str, &[&str]); 3] = [("foliage", &["leaf", "pine"]), ("when", &["dark", "day", "twilight", "night"]), ("cover", &["off"])];
+const HEADERS: [&str; 16] =
+    ["clouds", "cols", "title", "game", "colors", "plants", "particles", "sky", "season", "birds", "moons", "back", "stars", "accent", "tint", "author"];
 /// Particle names, and whether they need a place (`name@column,row`).
 pub const PARTICLES: [(&str, bool); 9] = [
     ("smoke", true),
@@ -120,6 +128,11 @@ pub struct SceneFile {
 }
 
 impl SceneFile {
+    /// Width of the grid this scene is drawn on.
+    pub fn cols(&self) -> usize {
+        self.head("cols").parse().ok().filter(|c| WIDTHS.contains(c)).unwrap_or(COLS)
+    }
+
     pub fn head(&self, key: &str) -> &str {
         self.head.get(key).map_or("", String::as_str)
     }
@@ -178,14 +191,16 @@ pub fn parse(text: &str) -> SceneFile {
     let list = blocks(text);
     let head: HashMap<_, _> =
         list[0].rows.iter().filter_map(|l| l.split_once(": ")).map(|(k, v)| (k.to_owned(), v.trim().to_owned())).collect();
+    let mut file = SceneFile { head, layers: Vec::new() };
+    let (cols, rows) = (file.cols() as i32, scene_rows(file.cols()) as i32);
     let usual: Rgb = [170.0, 200.0, 190.0];
     let mut colors = HashMap::from([(' ', usual)]);
-    for item in head.get("colors").map_or("", String::as_str).split_whitespace() {
+    for item in file.head("colors").split_whitespace() {
         if let Some((key, rgb)) = color(item) {
             colors.insert(key, rgb);
         }
     }
-    let mut layers = Vec::new();
+    let layers = &mut file.layers;
     for (n, block) in list.iter().enumerate().skip(1) {
         if block.part == Part::Sky {
             layers.push(Layer::sky());
@@ -210,7 +225,7 @@ pub fn parse(text: &str) -> SceneFile {
             }
         }
         let place = |key: &str, usual: i32| numbers.get(key).map_or(usual, |v| v.clamp(-9999.0, 9999.0) as i32);
-        let (r0, c0) = (place("r", SCENE_ROWS as i32 - h), place("c", (COLS as i32 - w).div_euclid(2)));
+        let (r0, c0) = (place("r", rows - h), place("c", (cols - w).div_euclid(2)));
         // Two key lines per art line colour the upper and lower half of each character.
         let double = keys.len() >= 2 * art.len();
         let pick = |r: usize, c: usize| keys.get(r).and_then(|l| l.get(c)).copied().unwrap_or(' ');
@@ -234,7 +249,7 @@ pub fn parse(text: &str) -> SceneFile {
     if !layers.iter().any(|l| l.kind == Kind::Sky) {
         layers.insert(0, Layer::sky());
     }
-    SceneFile { head, layers }
+    file
 }
 
 fn color(item: &str) -> Option<(char, Rgb)> {
@@ -247,6 +262,8 @@ pub fn check(text: &str) -> Vec<(usize, String)> {
     let list = blocks(text);
     let mut out = Vec::new();
     let mut colors = HashSet::from([' ']);
+    let cols = list[0].rows.iter().find_map(|l| l.strip_prefix("cols: ")?.trim().parse().ok()).filter(|c| WIDTHS.contains(c)).unwrap_or(COLS);
+    let (cols, rows) = (cols as i32, scene_rows(cols) as i32);
     let names = |all: &[&str]| all.join(", ");
     for (i, line) in list[0].rows.iter().enumerate().filter(|(_, l)| !l.trim().is_empty()) {
         let at = i + 1;
@@ -278,11 +295,13 @@ pub fn check(text: &str) -> Vec<(usize, String)> {
                 }
             }
             "back" => need(value.split_whitespace().filter_map(hex).count() == 3, "needs three colours like #102030, for top, middle and horizon"),
+            "cols" => need(value.parse().is_ok_and(|v| WIDTHS.contains(&v)), "needs a number from 160 to 960"),
             "accent" => need(hex(value).is_some(), "needs a colour like #ff8800"),
             "plants" => need(value.parse::<f32>().is_ok_and(|v| (0.0..=1.0).contains(&v)), "needs a number from 0 to 1"),
             "stars" => need(value.parse::<u16>().is_ok_and(|v| v <= 2000), "needs a number up to 2000"),
-            "sky" | "season" | "birds" | "tint" => need(value == "off", "can only be off"),
-            "moons" => need(value == "own", "can only be own"),
+            "sky" | "season" | "birds" => need(value == "off", "can only be off"),
+            "tint" => need(["off", "weather"].contains(&value), "can be off or weather"),
+            "moons" | "clouds" => need(value == "own", "can only be own"),
             _ if HEADERS.contains(&key) => {}
             _ => out.push((at, format!("unknown header {key:?}; there are {}", names(&HEADERS)))),
         }
@@ -321,13 +340,13 @@ pub fn check(text: &str) -> Vec<(usize, String)> {
                     continue;
                 }
                 let (h, w) = (block.rows.len(), block.rows.iter().map(|l| l.chars().count()).max().unwrap_or(0));
-                let (r, c) = (place.get("r").map_or(SCENE_ROWS as i32 - h as i32, |v| v.clamp(-9999.0, 9999.0) as i32), place.get("c").map_or(0, |v| v.clamp(-9999.0, 9999.0) as i32));
+                let (r, c) = (place.get("r").map_or(rows - h as i32, |v| v.clamp(-9999.0, 9999.0) as i32), place.get("c").map_or(0, |v| v.clamp(-9999.0, 9999.0) as i32));
                 let own_place = block.words.iter().any(|w| matches!(*w, "fly" | "drop"));
-                if !own_place && (r < 0 || r + h as i32 > SCENE_ROWS as i32) {
-                    out.push((at, format!("the art covers rows {r} to {}, but there are rows 0 to {}", r + h as i32 - 1, SCENE_ROWS - 1)));
+                if !own_place && (r < 0 || r + h as i32 > rows) {
+                    out.push((at, format!("the art covers rows {r} to {}, but there are rows 0 to {}", r + h as i32 - 1, rows - 1)));
                 }
-                if !own_place && (c < 0 || c + w as i32 > COLS as i32) {
-                    out.push((at, format!("the art covers columns {c} to {}, but there are columns 0 to {}", c + w as i32 - 1, COLS - 1)));
+                if !own_place && (c < 0 || c + w as i32 > cols) {
+                    out.push((at, format!("the art covers columns {c} to {}, but there are columns 0 to {}", c + w as i32 - 1, cols - 1)));
                 }
                 for (i, line) in block.rows.iter().enumerate() {
                     if let Some((c, bad)) = line.chars().enumerate().find(|(_, x)| !(' '..='~').contains(x)) {
@@ -376,7 +395,7 @@ mod tests {
         for text in ["/\\\n\\/\n", "title: x\n---\n/\\\n\\/\n", "colors: a=#ff0000\n---\n/\\\n\\/\n---\naa\naa\n"] {
             let scene = parse(text);
             let layer = scene.layers.iter().find(|l| l.kind == Kind::Static).unwrap();
-            assert_eq!((layer.cells.len(), layer.r0), (4, SCENE_ROWS as i32 - 2), "{text}");
+            assert_eq!((layer.cells.len(), layer.r0), (4, 86), "{text}");
         }
         assert_eq!(parse("colors: a=#ff0000\n---\n/\n---\na\n").layers[1].cells[0].rgb[0], [255.0, 0.0, 0.0]);
     }
@@ -391,6 +410,8 @@ mod tests {
 
     #[test]
     fn check_names_the_line() {
+        assert!(check("title: x\ncols: 480\n--- layer r=131 c=479\n#\n--- keys\n \n").iter().all(|p| !p.1.contains("covers")));
+        assert!(check("cols: 5\n--- layer r=88\n#\n").iter().filter(|p| p.1.contains("cols") || p.1.contains("covers")).count() == 2);
         let text = "title: x\ncolor: a=#fff\ncolors: a=#ff0000 b=red\n--- layer swai r=87 c=319 amp=big\nab\nc→\n--- keys\naz\n";
         let found = check(text);
         for (line, part) in [(2, "unknown header"), (3, "a=#ff8800"), (4, "unknown kind"), (4, "amp needs a number"), (4, "rows 87 to 88"), (4, "columns 319 to 320"), (6, "column 2"), (7, "1 lines of keys"), (8, "'z'")] {
@@ -401,12 +422,12 @@ mod tests {
     #[test]
     fn bundled_scenes_are_correct() {
         let mut count = 0;
-        for entry in std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../scenes")).unwrap() {
-            let path = entry.unwrap().path();
+        let scenes = concat!(env!("CARGO_MANIFEST_DIR"), "/../scenes");
+        for path in [scenes.to_owned(), format!("{scenes}/pixels")].iter().flat_map(|dir| std::fs::read_dir(dir).unwrap()).map(|e| e.unwrap().path()).filter(|p| p.is_file()) {
             let found = check(&std::fs::read_to_string(&path).unwrap());
             assert!(found.is_empty(), "{}: {found:#?}", path.display());
             count += 1;
         }
-        assert!(count >= 13);
+        assert!(count >= 36);
     }
 }

@@ -11,6 +11,7 @@ struct Shape {
     height: u32,
     glow: f32,     // 0 or 1
     vignette: f32,
+    fine: f32,     // how much finer than 320 columns: light must reach as far
 }
 
 @group(0) @binding(0) var<uniform> shape: Shape;
@@ -35,11 +36,12 @@ fn across(@builtin(global_invocation_id) id: vec3u) {
     let start = id.x - u32(c);
     var near = vec3f(0);
     var wide = vec3f(0);
-    for (var x = max(c - 40, 0); x <= min(c + 40, i32(shape.cols) - 1); x++) {
+    let reach = i32(40 * shape.fine);
+    for (var x = max(c - reach, 0); x <= min(c + reach, i32(shape.cols) - 1); x++) {
         let i = start + u32(x);
         let light = min(cells[i].light + extra[i].rgb, vec3f(400));
-        wide += light * bell(x - c, 10.0);
-        if abs(x - c) <= 10 { near += light * bell(x - c, 2.4); }
+        wide += light * bell(x - c, 10 * shape.fine);
+        if abs(x - c) <= reach / 4 { near += light * bell(x - c, 2.4 * shape.fine); }
     }
     half_done[id.x * 2] = vec4f(near, 0);
     half_done[id.x * 2 + 1] = vec4f(wide, 0);
@@ -53,10 +55,11 @@ fn down(@builtin(global_invocation_id) id: vec3u) {
     let c = id.x % shape.cols;
     var near = vec3f(0);
     var wide = vec3f(0);
-    for (var y = max(r - 20, 0); y <= min(r + 20, i32(shape.rows) - 1); y++) {
+    let reach = i32(20 * shape.fine);
+    for (var y = max(r - reach, 0); y <= min(r + reach, i32(shape.rows) - 1); y++) {
         let i = (u32(y) * shape.cols + c) * 2;
-        wide += half_done[i + 1].rgb * bell(y - r, 5.0);
-        if abs(y - r) <= 5 { near += half_done[i].rgb * bell(y - r, 1.2); }
+        wide += half_done[i + 1].rgb * bell(y - r, 5 * shape.fine);
+        if abs(y - r) <= reach / 4 { near += half_done[i].rgb * bell(y - r, 1.2 * shape.fine); }
     }
     let sum = min(near, vec3f(255)) * 0.5 + min(wide, vec3f(255)) * 1.5;
     spread[id.x] = vec4f(min(sum, vec3f(230)) * shape.glow, 0);

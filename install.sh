@@ -17,7 +17,7 @@ if [ "${1:-}" = "--remove" ]; then
     rm -f "${units:?}/${name:?}.service"
     rm -f "${data:?}/applications/${id:?}.desktop" "${data:?}/icons/hicolor/scalable/apps/${id:?}.svg"
     for scene in scenes/*.txt; do
-        rm -f "${data:?}/${name:?}/bundled/$(basename "$scene")"
+        rm -f "${data:?}/${name:?}/bundled/$(basename "$scene")" "${data:?}/${name:?}/bundled/pixels/$(basename "$scene")"
     done
     systemctl --user daemon-reload
     echo "Removed. Your own scenes are still in $data/$name/scenes"
@@ -27,6 +27,7 @@ fi
 cargo build --release
 install -Dm755 -t "$bin" "target/release/$name" "target/release/$name-settings"
 install -Dm644 -t "$data/$name/bundled" scenes/*.txt
+install -Dm644 -t "$data/$name/bundled/pixels" scenes/pixels/*.txt
 mkdir -p "$data/applications"
 # With the full path: not every desktop looks for programs in ~/.local/bin.
 sed "s|^Exec=.*|Exec=\"$bin/$name-settings\"|" "settings/data/$id.desktop" > "$data/applications/$id.desktop"

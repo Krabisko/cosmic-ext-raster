@@ -44,7 +44,8 @@ How to work:
   commands, write a small program that draws the scene and writes the file. In this project's folder
   the toolkit art/paint.py does that for you (it needs python-numpy and python-pillow): it paints on
   960 x 528 pixels, turns them into characters, and has trees, mountains, water, glow and moving
-  parts. art/themes.py shows how it is used.
+  parts. It saves two files: a fine one for characters, and one in "pixels/" for the pixel style.
+  Check both. art/themes.py shows how it is used.
   Put your program in a folder of your own and start it like this:
       export SCENE_FOLDER=~/.local/share/cosmic-ext-ascii-wallpaper/scenes
       PYTHONPATH=art python my_scene.py
@@ -63,7 +64,8 @@ Check your work:
 2. cosmic-ext-ascii-wallpaper --preview /tmp/scene.png --scene FILE --sample
    Look at the picture. Is the idea clear? Is anything empty, cut off, hidden or hard to see?
 3. Draw it again with --at 23 and --at 40 to see the movement, and with --hour 23 for the night.
-4. Improve what you do not like and repeat, at least twice.
+4. Draw it with --set style=pixels too: people can choose between characters and pixel art.
+5. Improve what you do not like and repeat, at least twice.
 
 At the end tell me the path of the file, and how to select it.
 ```

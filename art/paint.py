@@ -1,7 +1,7 @@
 """Painting toolkit for make_scenes.py: shapes and textures on a canvas that is turned into characters.
 
-The canvas is 960x528 pixels. Every 3x6 pixels become one character, coloured separately in its
-upper and lower half, so the smallest visible detail is about 3x3 pixels.
+The canvas is 960x528 pixels. Each scene is saved twice: with 480 characters per line, and with 640 for
+the pixel style. Every character has two colours, for its upper and lower half.
 Things that move are painted inside `with s.move(kind, ...)`; the kinds are explained in docs/SCENES.md:
 sway, bob, orbit, fly, drop, scroll, flow, fall, swirl, shimmer, pulse, flicker, blink.
 """
@@ -14,12 +14,11 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
-COLS, ROWS = 320, 88
-CW, CH = 3, 6  # painted pixels per character
-W, H = COLS * CW, ROWS * CH
+W, H = 960, 528
+ASCII, PIXELS = 480, 640  # characters per line
 YY, XX = np.mgrid[0:H, 0:W]
 RAMP = " .',:;~+=icvzxunXaeoZOQ0#%&8@"
-KEYS = "".join(chr(i) for i in [*range(33, 127), *range(0xC0, 0x180)] if chr(i) not in "-=")
+KEYS = "".join(chr(i) for i in [*range(33, 127), *range(0xC0, 0x180), *range(0x180, 0x250), *range(0x400, 0x530)] if chr(i) not in "-=" and (i < 0x180 or chr(i).isalnum()))
 OUT = Path(os.environ.get("SCENE_FOLDER") or Path(__file__).parent.parent / "scenes")
 LAMP = (255, 222, 112)
 
@@ -56,10 +55,10 @@ class Scene:
 
     # -- layers --
 
-    def flush(self, words="static"):
+    def flush(self, kind="static", attrs=None):
         """Close the current canvas as one layer and start an empty one on top."""
         if self.img.getbbox():
-            self.layers.append((words, self.img))
+            self.layers.append((kind, attrs or {}, self.img))
         self.img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
 
     @contextmanager
@@ -72,13 +71,7 @@ class Scene:
         yield
         self.moving = False
         attrs.setdefault("phase", round(self.rng.random() * 6.28, 2))
-        # Scenes give distances in units of 4 pixels; the file counts characters.
-        for k in ("amp", "speed", "gap", "bob", "wiggle"):
-            if k in attrs:
-                attrs[k] = round(attrs[k] * 4 / CW, 2)
-        if "wave" in attrs:
-            attrs["wave"] = round(attrs["wave"] * CW / 4, 4)
-        self.flush(" ".join([kind] + [f"{k}={v}" for k, v in attrs.items()]))
+        self.flush(kind, attrs)
 
     def frames(self, fps, draws, kind="static", **attrs):
         """Animation from several drawings shown in turn; the whole figure may also fly or bob."""
@@ -91,14 +84,13 @@ class Scene:
     def sky(self):
         """Sun, moon and clouds go here: in front of what is painted already."""
         self.flush()
-        self.layers.append(("sky", None))
+        self.layers.append(("sky", {}, None))
 
     def text(self, x, y, lines, color, kind="static", **attrs):
-        """Real characters instead of painted ones, with the first one at pixel x, y. Not see-through to dress up."""
+        """Writing that can be read, with its top left corner at pixel x, y: real characters, or tiny painted letters
+        (6 x 9 pixels each) in the pixel style."""
         self.flush()
-        attrs = {"fill": 0} | attrs
-        words = " ".join([kind] + [f"{k}={v}" for k, v in attrs.items()])
-        self.layers.append((words, (int(x) // CW, int(y) // CH, [lines] if isinstance(lines, str) else lines, ints(color))))
+        self.layers.append((kind, attrs, (x, y, [lines] if isinstance(lines, str) else lines, ints(color))))
 
     # -- masks and textures --
 
@@ -368,92 +360,137 @@ class Scene:
 
     def save(self, name, **header):
         self.flush()
+        self.convert(name, header, ASCII, OUT)
+        self.convert(name, header, PIXELS, OUT / "pixels")
+
+    def convert(self, name, header, cols, folder):
+        rows, cell, pixels = cols * 88 // 320, W / cols, cols == PIXELS
+
+        def words(kind, attrs):
+            """Distances are painted in units of 4 pixels, or meant for 320 columns; the file counts characters."""
+            out = dict(attrs)
+            for k in out:
+                if (kind, k) in PACES:
+                    out[k] = round(out[k] * PACES[kind, k], 2)
+                elif k in ("amp", "speed", "gap", "bob", "wiggle"):
+                    out[k] = round(out[k] * 4 / cell, 2)
+                elif k == "wave":
+                    out[k] = round(out[k] * cell / 4, 4)
+                elif k in ("rx", "ry", "cx", "cy"):
+                    out[k] = round(out[k] * cols / 320, 1)
+            return " ".join([kind] + [f"{k}={v}" for k, v in out.items() if k != "group"])
+
         cells = []
-        for words, img in self.layers:
+        for kind, attrs, img in self.layers:
+            if isinstance(img, tuple) and pixels:
+                kind, attrs, img = painted_text(kind, attrs, *img)
             if img is None or isinstance(img, tuple):
-                cells.append((words, None, img, None, None))
+                cells.append((kind, attrs, None, img, None, None))
                 continue
-            a = np.asarray(img, float).reshape(ROWS, 2, CH // 2, COLS, CW, 4)
-            alpha = a[..., 3]
-            on = alpha.mean((2, 4)) / 255 > 0.4  # rows x half x columns
-            rgb = (a[..., :3] * alpha[..., None]).sum((2, 4)) / np.maximum(alpha.sum((2, 4)), 1)[..., None]
-            on, rgb = on.transpose(0, 2, 1), rgb.transpose(0, 2, 1, 3)
+            a = np.asarray(img, float) / 255
+            a[..., :3] *= a[..., 3:]
+            a = np.dstack([np.asarray(Image.fromarray(a[..., k].astype("float32")).resize((cols, rows * 2), Image.BOX)) for k in range(4)])
+            on = a[..., 3] > 0.4
+            rgb = a[..., :3] / np.maximum(a[..., 3:], 1e-6) * 255
+            on, rgb = on.reshape(rows, 2, cols).transpose(0, 2, 1), rgb.reshape(rows, 2, cols, 3).transpose(0, 2, 1, 3)
             solid = on.any(-1)
             mean = (rgb * on[..., None]).sum(2) / np.maximum(on.sum(2), 1)[..., None]
-            cells.append((words, solid, on, rgb, mean @ [0.3, 0.55, 0.15] / 255))
+            cells.append((kind, attrs, solid, on, rgb, mean @ [0.3, 0.55, 0.15] / 255))
 
-        # Contrast and palette are shared by all layers.
-        lit = np.concatenate([lum[solid] for _, solid, _, _, lum in cells if solid is not None])
+        # Contrast is shared by all layers, and the palette by all that can be seen together.
+        lit = np.concatenate([lum[solid] for _, _, solid, _, _, lum in cells if solid is not None])
         lo, hi = np.percentile(lit, [2, 98.5])
-        flat = np.concatenate([rgb[on] for _, solid, on, rgb, _ in cells if solid is not None])
-        lamps = (flat[:, 0] > 240) & (flat[:, 1] > 200) & (flat[:, 2] < 140)
-        vivid = np.where(lamps[:, None], flat, flat * 0.94 + 10).clip(0, 255)
-        colors = 230
-        pal = Image.fromarray(vivid.astype("uint8")[None], "RGB").quantize(
-            colors, method=Image.Quantize.MEDIANCUT, kmeans=2, dither=Image.Dither.NONE)
-        table, which = pal.getpalette(), np.asarray(pal)[0]
+        time = lambda attrs: attrs.get("when") if attrs.get("when") != "dark" else None
+        table, which = [], {}
+        for when in sorted({time(c[1]) for c in cells if c[2] is not None}, key=str):
+            flat = np.concatenate([rgb[on] for _, attrs, solid, on, rgb, _ in cells if solid is not None and time(attrs) == when])
+            lamps = (flat[:, 0] > 240) & (flat[:, 1] > 200) & (flat[:, 2] < 140)
+            vivid = np.where(lamps[:, None], flat, flat * 0.94 + 10).clip(0, 255)
+            pal = Image.fromarray(vivid.astype("uint8")[None], "RGB").quantize(
+                230, method=Image.Quantize.MEDIANCUT, kmeans=2, dither=Image.Dither.NONE)
+            which[when] = np.asarray(pal)[0].astype(int) + len(table) // 3
+            table += (pal.getpalette() + [0] * 690)[:690]
+        colors = len(table) // 3
 
         boxes = {}  # all frames of a figure share one box, so it does not jitter while flying
-        for words, solid, *_ in cells:
-            group = next((w for w in words.split() if w.startswith("group=")), None)
-            if group and solid is not None and solid.any():
+        for _, attrs, solid, *_ in cells:
+            if "group" in attrs and solid is not None and solid.any():
                 c = np.nonzero(solid.any(0))[0]
-                old = boxes.get(group, (COLS, 0))
-                boxes[group] = min(old[0], c[0]), max(old[1], c[-1] + 1)
+                old = boxes.get(attrs["group"], (cols, 0))
+                boxes[attrs["group"]] = min(old[0], c[0]), max(old[1], c[-1] + 1)
 
-        blocks, used, at, extra = [], set(), 0, {}
-        for words, solid, on, rgb, lum in cells:
+        ramp, names = np.array(list(RAMP)), np.array(list(KEYS))
+        blocks, used, at, extra = [], set(), dict.fromkeys(which, 0), {}
+        for kind, attrs, solid, on, rgb, lum in cells:
             if on is None:
                 blocks.append("--- sky")
                 continue
             if solid is None:  # real characters
-                c0, r0, lines, color = on
+                x, y, lines, color = on
+                # spread out, because single characters are very small
+                lines = [" ".join(line) for pair in zip(lines, [""] * len(lines)) for line in pair][:-1]
                 key = KEYS[colors + extra.setdefault(color, len(extra))]
                 keys = ["".join(" " if ch == " " else key for ch in line) for line in lines]
-                blocks.append("\n".join([f"--- layer {words} r={r0} c={c0}", *lines, "--- keys", *keys]))
+                head = f"--- layer {words(kind, {'fill': 0} | attrs)} r={int(y / cell / 2)} c={int(x / cell)}"
+                blocks.append("\n".join([head, *lines, "--- keys", *keys]))
                 continue
-            lum = np.where(solid, 0.03 + 0.94 * np.clip((lum - lo) / (hi - lo), 0, 1), 0)
-            gy, gx = np.gradient(lum)
-            gy = gy / 2  # cells are twice as tall as wide
-            strong = (np.hypot(gx, gy) > 0.12) & on.all(-1)
-            strong &= not words.startswith("flicker")  # lights look better solid
-            angle = np.degrees(np.arctan2(gy, gx)) % 180
-            idx = np.clip(1 + np.clip(lum, 0, 1) ** 0.75 * (len(RAMP) - 2), 1, len(RAMP) - 1).astype(int)
             key = np.zeros(on.shape, int)
-            key[on] = which[at:at + on.sum()]
-            at += on.sum()
+            when, count = time(attrs), on.sum()
+            key[on] = which[when][at[when]:at[when] + count]
+            at[when] += count
             rr, cc = np.nonzero(solid)
             if not len(rr):
                 continue
-            r0, r1, c0, c1 = rr.min(), rr.max() + 1, cc.min(), cc.max() + 1
-            art, keys = [], []
-            for r in range(r0, r1):
-                line, names = "", ["", ""]
-                for c in range(c0, c1):
-                    if not solid[r, c]:
-                        line, names = line + " ", [n + " " for n in names]
-                        continue
-                    ch = RAMP[idx[r, c]]
-                    if not on[r, c, 0]:
-                        ch = "_" if (r + c) % 3 else "."
-                    elif not on[r, c, 1]:
-                        ch = "\"" if (r + c) % 2 else "'"
-                    elif strong[r, c]:
-                        a = angle[r, c]
-                        ch = "|" if a < 22 or a > 158 else "/" if a < 67 else "\\" if a > 113 else "="
-                    line += ch
-                    names = [n + (KEYS[key[r, c, k]] if on[r, c, k] else " ") for k, n in enumerate(names)]
-                art.append(line)
-                keys += names
-            used |= set("".join(keys)) - {" "}
-            group = next((w for w in words.split() if w.startswith("group=")), None)
-            if group:
-                words = words.replace(" " + group, f" x={boxes[group][0]} span={boxes[group][1] - boxes[group][0]}")
-            blocks.append("\n".join([f"--- layer {words} r={r0} c={c0}"] + art + ["--- keys"] + keys))
-        head = [f"{k}: {v}" for k, v in header.items()]
+            if pixels:
+                art = np.where(solid, "#", " ")
+            else:
+                lum = np.where(solid, 0.03 + 0.94 * np.clip((lum - lo) / (hi - lo), 0, 1), 0)
+                gy, gx = np.gradient(lum)
+                gy = gy / 2  # cells are twice as tall as wide
+                strong = (np.hypot(gx, gy) > 0.12) & on.all(-1)
+                strong &= kind != "flicker"  # lights look better solid
+                angle = np.degrees(np.arctan2(gy, gx)) % 180
+                odd = np.add.outer(np.arange(rows), np.arange(cols))
+                art = ramp[np.clip(1 + np.clip(lum, 0, 1) ** 0.75 * (len(RAMP) - 2), 1, len(RAMP) - 1).astype(int)]
+                art = np.where(strong, np.select([(angle < 22) | (angle > 158), angle < 67, angle > 113], ["|", "/", "\\"], "="), art)
+                art = np.where(~on[..., 1], np.where(odd % 2, "\"", "'"), art)
+                art = np.where(~on[..., 0], np.where(odd % 3, "_", "."), art)
+                art = np.where(solid, art, " ")
+            box = slice(rr.min(), rr.max() + 1), slice(cc.min(), cc.max() + 1)
+            keys = np.where(on, names[key], " ")[box].transpose(0, 2, 1).reshape(-1, box[1].stop - box[1].start)
+            used |= set(np.unique(keys)) - {" "}
+            head = "--- layer " + words(kind, attrs)
+            if "group" in attrs:
+                left, right = boxes[attrs["group"]]
+                head += f" x={left} span={right - left}"
+            blocks.append("\n".join([f"{head} r={rr.min()} c={cc.min()}", *map("".join, art[box]), "--- keys", *map("".join, keys)]))
+        head = [f"cols: {cols}"] + [f"{k}: {v}" for k, v in header.items()]
         head.append("colors: " + " ".join(
             "{}=#{:02x}{:02x}{:02x}".format(k, *table[KEYS.index(k) * 3:KEYS.index(k) * 3 + 3])
             for k in sorted(used, key=KEYS.index))
             + "".join(" {}=#{:02x}{:02x}{:02x}".format(KEYS[colors + i], *c) for c, i in extra.items()))
-        OUT.mkdir(parents=True, exist_ok=True)
-        (OUT / f"{name}.txt").write_text("\n".join(head + blocks) + "\n")
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / f"{name}.txt").write_text("\n".join(head + blocks) + "\n")
+
+
+# These are not distances but how fast or strong light changes, or writing goes. 4/3: the scenes were painted with it.
+PACES = {("swirl", "speed"): 4 / 3, ("shimmer", "speed"): 4 / 3, ("pulse", "amp"): 4 / 3, ("type", "speed"): 1}
+
+
+def painted_text(kind, attrs, x, y, lines, color):
+    """The layer of a text for the pixel style. Letters come from the wallpaper program, 3 x 5 dots each."""
+    source = (Path(__file__).parent.parent / "wallpaper/src/overlay.rs").read_text()
+    font = source.split('TINY: &str = "')[1].split('"')[0].split()
+    img = np.zeros((PIXELS * 88 // 160, PIXELS, 4), "uint8")
+    left, top = round(x * PIXELS / W), int(y * PIXELS / W / 2) * 2
+    for n, line in enumerate(lines):
+        for i, ch in enumerate(line):
+            for r, bits in enumerate(font[ord(ch) - 33] if ch != " " else ""):
+                for c in range(3):
+                    if int(bits) >> (2 - c) & 1:
+                        img[top + n * 6 + r, left + i * 4 + c] = (*color, 255)
+    if kind == "type":  # as fast as with real characters
+        cells = img[..., 3].reshape(-1, 2, PIXELS).any(1).sum()
+        letters = sum(ch != " " for line in lines for ch in line)
+        attrs = attrs | {"speed": round(attrs["speed"] * cells / letters, 1), "line": 3}
+    return kind, attrs, Image.fromarray(img, "RGBA")

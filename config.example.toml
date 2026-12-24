@@ -5,6 +5,7 @@
 game_sync = true
 # The scene to show otherwise: the name of a file without .txt (see --list).
 scene = "default"
+style = "ascii"         # or "pixels": the same scenes as pixel art
 
 # City for weather, sunrise and sunset. Sent to open-meteo.com. Empty = no lookups.
 city = ""

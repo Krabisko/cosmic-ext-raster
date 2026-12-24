@@ -3,9 +3,9 @@
 
 use crate::canvas::{Canvas, Glyph};
 use crate::overlay::{Overlay, atlas};
-use crate::painter::Size;
-use crate::scene::COLS;
+use crate::painter::Grid;
 use bytemuck::{Pod, Zeroable};
+use std::sync::atomic::{AtomicU64, Ordering};
 use wgpu::*;
 
 const FORMAT: TextureFormat = TextureFormat::Bgra8Unorm;
@@ -33,11 +33,15 @@ struct Shape {
     height: u32,
     glow: f32,
     vignette: f32,
+    fine: f32,
+    pad: [u32; 3],
 }
 
 /// Buffers and textures for one picture size.
 pub struct Sheet {
-    size: Size,
+    /// No two sheets share a number.
+    pub id: u64,
+    size: Grid,
     shape: Buffer,
     cells: Buffer,
     extra: Buffer,
@@ -81,8 +85,8 @@ impl Gpu {
         render_pipeline(&self.device, &self.shader, "sheet", "show", format)
     }
 
-    pub fn sheet(&self, size: Size, font: &str) -> Result<Sheet, String> {
-        let cells = (size.rows * COLS) as u64;
+    pub fn sheet(&self, size: Grid, font: &str) -> Result<Sheet, String> {
+        let cells = (size.rows * size.cols) as u64;
         let buffer = |bytes: u64, usage| self.device.create_buffer(&BufferDescriptor { label: None, size: bytes, usage: usage | BufferUsages::COPY_DST, mapped_at_creation: false });
         let shape = buffer(size_of::<Shape>() as u64, BufferUsages::UNIFORM);
         let cell_buffer = buffer(cells * size_of::<Glyph>() as u64, BufferUsages::STORAGE);
@@ -126,7 +130,8 @@ impl Gpu {
                 &[(2, light.as_entire_binding()), (3, BindingResource::TextureView(&glyph_view)), (4, BindingResource::TextureView(&panel_view))],
             ),
         ];
-        Ok(Sheet { size, shape, cells: cell_buffer, extra, panels, groups, finished })
+        static COUNT: AtomicU64 = AtomicU64::new(1);
+        Ok(Sheet { id: COUNT.fetch_add(1, Ordering::Relaxed), size, shape, cells: cell_buffer, extra, panels, groups, finished })
     }
 
     fn fill(&self, texture: &Texture, bytes: &[u8], stride: usize) {
@@ -144,20 +149,22 @@ impl Gpu {
         let size = sheet.size;
         let shape = Shape {
             rows: size.rows as u32,
-            cols: COLS as u32,
+            cols: size.cols as u32,
             cw: size.cw as u32,
             ch: size.ch as u32,
             skip: (size.rows * size.ch) as u32 - size.height,
             height: size.height,
             glow: f32::from(glow),
             vignette: f32::from(vignette),
+            fine: canvas.fine() as f32,
+            pad: [0; 3],
         };
         self.queue.write_buffer(&sheet.shape, 0, bytemuck::bytes_of(&shape));
         self.queue.write_buffer(&sheet.cells, 0, bytemuck::cast_slice(&canvas.cells));
         let mut encoder = self.device.create_command_encoder(&Default::default());
         {
             let mut pass = encoder.begin_compute_pass(&Default::default());
-            let groups = ((size.rows * COLS) as u32).div_ceil(64);
+            let groups = ((size.rows * size.cols) as u32).div_ceil(64);
             for (pipeline, i) in [(&self.across, 0), (&self.down, 2)] {
                 pass.set_pipeline(pipeline);
                 pass.set_bind_group(0, &sheet.groups[i], &[]);

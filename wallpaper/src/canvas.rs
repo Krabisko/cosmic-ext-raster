@@ -25,7 +25,20 @@ pub struct Glyph {
 #[derive(Clone)]
 pub struct Canvas {
     pub rows: usize,
+    pub cols: usize,
+    /// Draw coloured squares, two per cell, instead of characters.
+    pub pixels: bool,
     pub cells: Vec<Glyph>,
+}
+
+/// Which halves of a cell a lone character fills as pixels, and how solidly.
+fn dot(ch: u8) -> ([bool; 2], f32) {
+    match ch {
+        b'.' | b',' | b'_' | b'-' | b'v' => ([false, true], 0.9),
+        b'\'' | b'"' | b'+' | b'~' | b'o' | b':' => ([true, false], 0.9),
+        b'|' | b'/' => ([true; 2], 0.45), // rain
+        _ => ([true; 2], 0.9),
+    }
 }
 
 /// How a character is put on the canvas.
@@ -37,13 +50,26 @@ pub struct Ink {
     pub glow: f32,
     pub water: i32,
     pub body: f32,
+    /// Meant to be read, so it stays a character among pixels.
+    pub text: bool,
 }
 
-pub const PLAIN: Ink = Ink { fill: 0.0, glow: 0.0, water: 0, body: BODY };
+pub const PLAIN: Ink = Ink { fill: 0.0, glow: 0.0, water: 0, body: BODY, text: false };
 
 impl Canvas {
-    pub fn new(rows: usize) -> Self {
-        Self { rows, cells: vec![Glyph::default(); rows * COLS] }
+    pub fn new(rows: usize, cols: usize, pixels: bool) -> Self {
+        Self { rows, cols, pixels, cells: vec![Glyph::default(); rows * cols] }
+    }
+
+    /// How much finer than the usual grid this one is.
+    pub fn fine(&self) -> f64 {
+        self.cols as f64 / COLS as f64
+    }
+
+    /// One small thing at a place on the usual grid. It gets smaller on a fine grid, but shines the same.
+    pub fn dot(&mut self, r: f64, c: f64, ch: u8, rgb: Rgb, ink: Ink) {
+        let fine = self.fine();
+        self.put((r * fine).floor() as i32, (c * fine).floor() as i32, ch, rgb, Ink { glow: ink.glow * (fine * fine) as f32, ..ink });
     }
 
     pub fn copy_from(&mut self, other: &Canvas) {
@@ -52,8 +78,8 @@ impl Canvas {
 
     #[inline]
     pub fn at(&mut self, r: i32, c: i32) -> Option<&mut Glyph> {
-        let inside = r >= 0 && c >= 0 && (r as usize) < self.rows && (c as usize) < COLS;
-        inside.then(|| &mut self.cells[r as usize * COLS + c as usize])
+        let inside = r >= 0 && c >= 0 && (r as usize) < self.rows && (c as usize) < self.cols;
+        inside.then(|| &mut self.cells[r as usize * self.cols + c as usize])
     }
 
     /// One colour for the whole character.
@@ -65,6 +91,17 @@ impl Canvas {
     /// Separate colours for the upper and lower half; `on` says which halves exist.
     #[inline]
     pub fn put_pair(&mut self, r: i32, c: i32, ch: u8, pair: [Rgb; 2], on: [bool; 2], ink: Ink) {
+        let (mut ch, mut pair, mut on, mut ink) = (ch, pair, on, ink);
+        if self.pixels && !ink.text {
+            if ink.fill == 0.0 {
+                let (halves, fill) = dot(ch);
+                on = [on[0] && halves[0], on[1] && halves[1]];
+                ink.fill = fill;
+                ink.water = self.at(r, c).map_or(0, |cell| cell.water as i32);
+            }
+            (ch, ink.body) = (0, 0.95);
+            pair = pair.map(|rgb| rgb.map(|v| v.clamp(0.0, 255.0))); // moving light can be brighter than white
+        }
         let Some(cell) = self.at(r, c) else { return };
         let rgb = match on {
             [true, false] => pair[0],
@@ -163,12 +200,23 @@ mod tests {
 
     #[test]
     fn solid_covers_and_glass_does_not() {
-        let mut c = Canvas::new(2);
+        let mut c = Canvas::new(2, 320, false);
         c.put(0, 0, b'#', [100.0; 3], Ink { fill: 1.0, glow: 1.0, ..PLAIN });
         assert_eq!((c.cells[0].top, c.cells[0].light), ([62.0; 3], [100.0; 3]));
         c.put_pair(0, 0, b'x', [[0.0; 3], [200.0; 3]], [false, true], Ink { fill: 0.5, ..PLAIN });
         assert_eq!((c.cells[0].top, c.cells[0].low, c.cells[0].light), ([62.0; 3], [93.0; 3], [50.0; 3]));
         c.put(5, 400, b'x', [1.0; 3], PLAIN); // outside: ignored
+    }
+
+    #[test]
+    fn pixels_have_no_characters_but_text_stays() {
+        let mut c = Canvas::new(1, 320, true);
+        c.put(0, 0, b'#', [100.0; 3], Ink { fill: 1.0, ..PLAIN });
+        c.put(0, 1, b'.', [100.0; 3], PLAIN);
+        c.put(0, 2, b'A', [100.0; 3], Ink { text: true, ..PLAIN });
+        assert_eq!([0, 1, 2].map(|i| c.cells[i].ch as u8), [0, 0, b'A']);
+        assert_eq!([c.cells[0].top, c.cells[1].top, c.cells[1].low].map(|v| v[0].floor()), [95.0, 0.0, 85.0]);
+        assert_eq!(c.cells[2].low, [0.0; 3]);
     }
 
     #[test]

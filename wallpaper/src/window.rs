@@ -72,7 +72,7 @@ impl Window {
 
     fn size(&self) -> Size {
         let (w, h) = self.pixels();
-        Size::new(w, h, self.logical.1)
+        Size { width: w, height: h, logical_height: self.logical.1 }
     }
 
     /// Can take a new picture. The waiting time ends anyway after a while, in case an answer got lost.
@@ -97,9 +97,6 @@ struct Picture {
     painter: Painter,
     /// Counts drawn pictures.
     drawn: u64,
-    font: String,
-    /// Number of the current sheet; no two sheets share one.
-    sheet: u64,
 }
 
 struct App {
@@ -114,7 +111,6 @@ struct App {
     /// Old windows, kept until the new ones show something, so nothing flashes.
     retired: Vec<Window>,
     retired_at: Instant,
-    sheets: u64,
     rebuild_at: Option<Instant>,
     instance: wgpu::Instance,
     gpu: Option<Gpu>,
@@ -146,7 +142,6 @@ pub fn run() -> Result<(), String> {
         windows: vec![],
         retired: vec![],
         retired_at: Instant::now(),
-        sheets: 0,
         rebuild_at: Some(Instant::now() + LET_OTHERS_START),
         instance: instance(),
         gpu: None,
@@ -289,11 +284,7 @@ impl App {
         }
         let Some(gpu) = &self.gpu else { return Ok(()) };
         for size in &sizes {
-            let picture = self.pictures.entry(*size).or_insert_with(|| Picture { painter: Painter::new(*size), drawn: 0, font: String::new(), sheet: 0 });
-            if picture.sheet == 0 || picture.font != self.config.font {
-                self.sheets += 1;
-                (picture.font, picture.sheet) = (self.config.font.clone(), self.sheets);
-            }
+            let picture = self.pictures.entry(*size).or_insert_with(|| Picture { painter: Painter::new(*size), drawn: 0 });
             if picture.painter.draw(gpu, &self.config, &self.data, chrono::Local::now(), self.t, moving)? {
                 picture.drawn += 1;
             }
@@ -315,9 +306,9 @@ impl App {
                     continue;
                 }
             };
-            if window.group.as_ref().is_none_or(|g| g.0 != picture.sheet) {
-                let sheet = picture.painter.sheet.as_ref().unwrap();
-                window.group = Some((picture.sheet, gpu.show_group(sheet, show)));
+            let sheet = picture.painter.sheet.as_ref().unwrap();
+            if window.group.as_ref().is_none_or(|g| g.0 != sheet.id) {
+                window.group = Some((sheet.id, gpu.show_group(sheet, show)));
             }
             gpu.show(&target.texture.create_view(&Default::default()), show, &window.group.as_ref().unwrap().1);
             let surface = window.layer.wl_surface();

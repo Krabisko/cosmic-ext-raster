@@ -37,6 +37,7 @@ enum Message {
     Enabled(bool),
     GameSync(bool),
     Scene(usize),
+    Style(usize),
     OpenFolder,
     Switch(&'static str, bool),
     Clock(usize),
@@ -72,6 +73,7 @@ struct App {
     scenes: Vec<(String, String)>, // file name, label
     scene_labels: Vec<String>,
     clocks: Vec<&'static str>,
+    styles: Vec<&'static str>,
     status: Status,
     error: Option<String>,
     /// Counts edits, so only the last one in a quick series is saved and previewed.
@@ -188,6 +190,7 @@ impl App {
                 .add(settings::item::builder("Live wallpaper").description("Also starts at login").toggler(self.status.running, Message::Enable))
                 .add(settings::item::builder("Follow my games").description(following).toggler(sync, Message::GameSync))
                 .add(settings::item::builder(scene_name).control(widget::dropdown(&self.scene_labels, scene, Message::Scene)))
+                .add(settings::item::builder("Style").control(widget::dropdown(&self.styles, Some(usize::from(self.config.pixels)), Message::Style)))
                 .into(),
             settings::section()
                 .title("Your own scenes")
@@ -390,6 +393,7 @@ impl Application for App {
             scene_labels: scenes.iter().map(|(_, label)| label.clone()).collect(),
             scenes,
             clocks: vec!["Center", "Bottom right"],
+            styles: vec!["ASCII characters", "Pixels"],
             config,
             status: Status::default(),
             error,
@@ -462,6 +466,10 @@ impl Application for App {
                     self.config.scene = id.clone();
                     return self.changed();
                 }
+            }
+            Message::Style(i) => {
+                self.config.pixels = i == 1;
+                return self.changed();
             }
             Message::Clock(i) => {
                 self.config.clock_in_corner = i == 1;
@@ -559,6 +567,7 @@ mod tests {
         for message in [
             Message::Scene(pinned),
             Message::Clock(1),
+            Message::Style(1),
             Message::Margin(120),
             Message::City(" Vienna ".into()),
             Message::CitySubmit,
@@ -578,6 +587,7 @@ mod tests {
             city: "Vienna".into(),
             game_sync: false,
             scene: "275850".into(),
+            pixels: true,
             clock_in_corner: true,
             bottom_margin: 120,
             fps_performance: 48,
