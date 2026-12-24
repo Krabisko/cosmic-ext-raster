@@ -1,24 +1,54 @@
-# Copy to ~/.config/cosmic-ext-ascii-wallpaper/config.toml. Changes apply within a few seconds.
+# ~/.config/cosmic-ext-ascii-wallpaper/config.toml. The settings app writes this file; changes made
+# by hand work too and apply within a few seconds. Everything is optional, these are the defaults.
 
-# City for weather, sunrise and sunset. Sent to open-meteo.com. Empty = no weather lookups.
+# Follow the last Steam game played, if there is a scene for it.
+game_sync = true
+# The scene to show otherwise: the name of a file without .txt (see --list).
+scene = "default"
+
+# City for weather, sunrise and sunset. Sent to open-meteo.com. Empty = no lookups.
 city = ""
 
-# "auto" = the last game played, or a file name from scenes/ such as "275850" or "default".
-scene = "auto"
-
-# "center" or "bottom-right"
-clock = "center"
-
-# Space kept free for the dock, in pixels.
-bottom_margin = 80
-
+clock = "center"        # or "bottom-right"
+bottom_margin = 80      # pixels kept free for the dock
 font = "JetBrainsMono NFM"
+fps_performance = 30    # frames per second in the "performance" power profile
+fps_balanced = 15       # in "balanced"; "power-saver" always stands still
 
-# Motion follows the power profile chosen in the desktop settings.
-# In "power-saver" the picture stands still; clock and stats keep updating.
+# clock
+show_clock = true
+show_seconds = true
+show_date = true
+
+# system panel
+show_system = true
+show_cpu = true
+show_cpu_details = false   # clock speed, threads, system load
+show_cores = false         # one character per core
+show_gpu = true
+show_gpu_details = false   # power, clock speed, fan, memory
+show_ram = true
+show_swap = false
+show_disk = false          # system disk: space, reading, writing
+show_network = false
+show_uptime = false
+show_temperatures = true
+show_graphs = true
+show_power_profile = true
+show_game = true
+
+# weather panel
+show_weather = true
+show_weather_details = true
+show_sun_times = true
+show_season = true
+
+# the scene
+day_night = true
+weather_effects = true
+seasons = true
+particles = true
+glow = true
+vignette = true
 animate = true
-fps_performance = 30
-fps_balanced = 15
-
-# false = the picture also stands still while a game runs.
 animate_while_gaming = false

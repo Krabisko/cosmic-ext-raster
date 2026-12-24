@@ -44,6 +44,8 @@ struct Window {
     output: WlOutput,
     logical: (u32, u32),
     scale: f64,
+    /// Real pixels of the monitor, if known: more exact than `scale`, which COSMIC rounds up to 1.
+    real: Option<(u32, u32)>,
     /// Size `screen` is set up for.
     ready_for: (u32, u32),
     /// When a picture was sent that the desktop has not shown yet. Covered windows stay like this.
@@ -55,6 +57,9 @@ struct Window {
 
 impl Window {
     fn pixels(&self) -> (u32, u32) {
+        if let Some(real) = self.real.filter(|_| self.viewport.is_some()) {
+            return real;
+        }
         let part = |v: u32| ((v as f64 * self.scale).round() as u32).max(1);
         (part(self.logical.0), part(self.logical.1))
     }
@@ -229,11 +234,22 @@ impl App {
             output,
             logical: (0, 0),
             scale,
+            real: None,
             ready_for: (0, 0),
             waiting: None,
             shown: None,
             group: None,
         });
+    }
+
+    /// Pixels of a monitor as they lie on the desktop, when a window of this size fills it.
+    fn real_pixels(&self, output: &WlOutput, logical: (u32, u32)) -> Option<(u32, u32)> {
+        let info = self.outputs.info(output)?;
+        let (w, h) = info.modes.iter().find(|m| m.current)?.dimensions;
+        let turned = matches!(info.transform, Transform::_90 | Transform::_270 | Transform::Flipped90 | Transform::Flipped270);
+        let (w, h) = if turned { (h, w) } else { (w, h) };
+        let fills = info.logical_size == Some((logical.0 as i32, logical.1 as i32));
+        (fills && w > 0 && h > 0).then_some((w as u32, h as u32))
     }
 
     fn window(&mut self, surface: &WlSurface) -> Option<&mut Window> {
@@ -395,6 +411,10 @@ impl LayerShellHandler for App {
             && new.new_size.0 > 0
             && new.new_size.1 > 0
         {
+            let output = window.output.clone();
+            let real = self.real_pixels(&output, new.new_size);
+            let Some(window) = self.window(layer.wl_surface()) else { return };
+            window.real = real;
             // Draw soon: after a change of size the desktop waits for a new picture.
             (window.logical, window.waiting, window.shown) = (new.new_size, None, None);
         }
@@ -411,7 +431,13 @@ impl OutputHandler for App {
         self.rebuild_at = Some(Instant::now() + LET_OTHERS_START);
     }
 
-    fn update_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: WlOutput) {}
+    fn update_output(&mut self, _: &Connection, _: &QueueHandle<Self>, output: WlOutput) {
+        for i in 0..self.windows.len() {
+            if self.windows[i].output == output {
+                self.windows[i].real = self.real_pixels(&output, self.windows[i].logical);
+            }
+        }
+    }
 
     fn output_destroyed(&mut self, _: &Connection, _: &QueueHandle<Self>, output: WlOutput) {
         self.windows.retain(|w| w.output != output);

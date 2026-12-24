@@ -78,7 +78,7 @@ fn check(file: &str) -> Result<(), String> {
     let found = scene::check(&text);
     if found.is_empty() {
         let layers = scene::parse(&text).layers;
-        let moving = layers.iter().filter(|l| !matches!(l.kind, scene::Kind::Static | scene::Kind::Sky)).count();
+        let moving = layers.iter().filter(|l| l.get("n").is_some() || !matches!(l.kind, scene::Kind::Static | scene::Kind::Sky)).count();
         println!("{file}: correct, {} layers, {moving} of them moving", layers.len());
         return Ok(());
     }

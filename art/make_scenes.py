@@ -1,6 +1,6 @@
 """Draws the original scenes and writes them to scenes/ as coloured text.
 
-Only needed when changing the art: python make_scenes.py [name ...]
+Only needed when changing the art: python art/make_scenes.py [name ...]
 The clock covers x 256-704, y 148-300; the panels cover the lower corners (x < 290 and x > 670, y 408-488).
 """
 import math
@@ -10,6 +10,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from PIL import Image
 
+import themes
 from paint import H, LAMP, W, XX, YY, Scene, curve, dim, mix
 
 X = np.arange(W)
@@ -1440,7 +1441,8 @@ def default():
 
 SCENES = {f.__name__: f for f in (
     default, alien_planet, snowy_peaks, farm, deep_sea, red_colony, pastel_ranch, inferno,
-    future_city, night_shift, endless_run, voxel_world, old_kingdom)}
+    future_city, night_shift, endless_run, voxel_world, old_kingdom,
+    themes.cyberpunk, themes.cosmic, themes.cosmos, themes.arch, themes.pop)}
 
 
 def draw(name):

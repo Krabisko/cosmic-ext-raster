@@ -2,8 +2,8 @@
 
 The canvas is 960x528 pixels. Every 3x6 pixels become one character, coloured separately in its
 upper and lower half, so the smallest visible detail is about 3x3 pixels.
-Things that move are painted inside `with s.move(kind, ...)`; animate.py knows the kinds:
-sway, bob, fly, scroll, flow, fall, shimmer, flicker, blink.
+Things that move are painted inside `with s.move(kind, ...)`; the kinds are explained in docs/SCENES.md:
+sway, bob, orbit, fly, drop, scroll, flow, fall, swirl, shimmer, pulse, flicker, blink.
 """
 import math
 import random
@@ -19,7 +19,7 @@ W, H = COLS * CW, ROWS * CH
 YY, XX = np.mgrid[0:H, 0:W]
 RAMP = " .',:;~+=icvzxunXaeoZOQ0#%&8@"
 KEYS = "".join(chr(i) for i in [*range(33, 127), *range(0xC0, 0x180)] if chr(i) not in "-=")
-OUT = Path(__file__).parent / "scenes"
+OUT = Path(__file__).parent.parent / "scenes"
 LAMP = (255, 222, 112)
 
 
@@ -91,6 +91,13 @@ class Scene:
         """Sun, moon and clouds go here: in front of what is painted already."""
         self.flush()
         self.layers.append(("sky", None))
+
+    def text(self, x, y, lines, color, kind="static", **attrs):
+        """Real characters instead of painted ones, with the first one at pixel x, y. Not see-through to dress up."""
+        self.flush()
+        attrs = {"fill": 0} | attrs
+        words = " ".join([kind] + [f"{k}={v}" for k, v in attrs.items()])
+        self.layers.append((words, (int(x) // CW, int(y) // CH, [lines] if isinstance(lines, str) else lines, ints(color))))
 
     # -- masks and textures --
 
@@ -362,8 +369,8 @@ class Scene:
         self.flush()
         cells = []
         for words, img in self.layers:
-            if img is None:
-                cells.append((words, None, None, None, None))
+            if img is None or isinstance(img, tuple):
+                cells.append((words, None, img, None, None))
                 continue
             a = np.asarray(img, float).reshape(ROWS, 2, CH // 2, COLS, CW, 4)
             alpha = a[..., 3]
@@ -377,7 +384,7 @@ class Scene:
         # Contrast and palette are shared by all layers.
         lit = np.concatenate([lum[solid] for _, solid, _, _, lum in cells if solid is not None])
         lo, hi = np.percentile(lit, [2, 98.5])
-        flat = np.concatenate([rgb[on] for _, _, on, rgb, _ in cells if on is not None])
+        flat = np.concatenate([rgb[on] for _, solid, on, rgb, _ in cells if solid is not None])
         lamps = (flat[:, 0] > 240) & (flat[:, 1] > 200) & (flat[:, 2] < 140)
         vivid = np.where(lamps[:, None], flat, flat * 0.94 + 10).clip(0, 255)
         colors = 230
@@ -393,10 +400,16 @@ class Scene:
                 old = boxes.get(group, (COLS, 0))
                 boxes[group] = min(old[0], c[0]), max(old[1], c[-1] + 1)
 
-        blocks, used, at = [], set(), 0
+        blocks, used, at, extra = [], set(), 0, {}
         for words, solid, on, rgb, lum in cells:
-            if solid is None:
+            if on is None:
                 blocks.append("--- sky")
+                continue
+            if solid is None:  # real characters
+                c0, r0, lines, color = on
+                key = KEYS[colors + extra.setdefault(color, len(extra))]
+                keys = ["".join(" " if ch == " " else key for ch in line) for line in lines]
+                blocks.append("\n".join([f"--- layer {words} r={r0} c={c0}", *lines, "--- keys", *keys]))
                 continue
             lum = np.where(solid, 0.03 + 0.94 * np.clip((lum - lo) / (hi - lo), 0, 1), 0)
             gy, gx = np.gradient(lum)
@@ -439,6 +452,7 @@ class Scene:
         head = [f"{k}: {v}" for k, v in header.items()]
         head.append("colors: " + " ".join(
             "{}=#{:02x}{:02x}{:02x}".format(k, *table[KEYS.index(k) * 3:KEYS.index(k) * 3 + 3])
-            for k in sorted(used, key=KEYS.index)))
+            for k in sorted(used, key=KEYS.index))
+            + "".join(" {}=#{:02x}{:02x}{:02x}".format(KEYS[colors + i], *c) for c, i in extra.items()))
         OUT.mkdir(exist_ok=True)
         (OUT / f"{name}.txt").write_text("\n".join(head + blocks) + "\n")

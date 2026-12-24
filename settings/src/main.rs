@@ -1,8 +1,6 @@
 //! Settings window for the ASCII live wallpaper, in the style of COSMIC Settings.
 
-mod config;
-
-use config::{Config, home};
+use ascii_wallpaper_common::{Config, NAME, find_scene, personal_scenes, scenes, state_file};
 use cosmic::app::{Core, Settings, Task};
 use cosmic::iced::{Alignment, Length, Size, Subscription};
 use cosmic::widget::{self, icon, nav_bar, settings};
@@ -12,9 +10,10 @@ use tokio::process::Command;
 
 const UNIT: &str = "cosmic-ext-ascii-wallpaper.service";
 
-/// The wallpaper project this program was built from.
-fn project() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).parent().unwrap().to_owned()
+/// The wallpaper program: next to this one, or wherever the system finds it.
+fn wallpaper() -> PathBuf {
+    let beside = std::env::current_exe().ok().map(|p| p.with_file_name(NAME)).filter(|p| p.is_file());
+    beside.unwrap_or_else(|| NAME.into())
 }
 
 fn main() -> cosmic::iced::Result {
@@ -25,7 +24,10 @@ fn main() -> cosmic::iced::Result {
 #[derive(Clone, Copy, PartialEq)]
 enum Page {
     Scene,
+    Panels,
+    Metrics,
     Weather,
+    Effects,
     Motion,
 }
 
@@ -33,13 +35,14 @@ enum Page {
 enum Message {
     Enable(bool),
     Enabled(bool),
+    GameSync(bool),
     Scene(usize),
+    OpenFolder,
+    Switch(&'static str, bool),
     Clock(usize),
     Margin(i64),
     City(String),
     CitySubmit,
-    Animate(bool),
-    Gaming(bool),
     FpsPerformance(i64),
     FpsBalanced(i64),
     Save(u64),
@@ -54,6 +57,8 @@ struct Status {
     running: bool,
     profile: String,
     game: Option<String>,
+    /// There is a scene for that game.
+    game_scene: bool,
     weather: Option<String>,
     weather_city: String,
     weather_error: Option<String>,
@@ -75,23 +80,10 @@ struct App {
     preview_busy: bool,
 }
 
-/// Scenes from the wallpaper's scenes/ folder, with the game each one is for.
-fn scenes() -> Vec<(String, String)> {
-    let mut list: Vec<_> = fs::read_dir(project().join("scenes"))
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|entry| {
-            let id = entry.path().file_stem()?.to_str()?.to_owned();
-            let text = fs::read_to_string(entry.path()).ok()?;
-            let field = |key: &str| text.lines().take_while(|l| !l.starts_with("---")).find_map(|l| l.strip_prefix(key).map(str::to_owned));
-            let title = field("title: ").unwrap_or_else(|| id.clone());
-            Some((id, field("game: ").map_or(title.clone(), |game| format!("{game} – {title}"))))
-        })
-        .collect();
-    list.sort_by_key(|(id, label)| (id != "default", label.to_lowercase()));
-    list.insert(0, ("auto".into(), "Follow the last game played".into()));
-    list
+/// File names and labels of all scenes.
+fn scene_list() -> Vec<(String, String)> {
+    let label = |title: String, game: Option<String>| game.map_or(title.clone(), |game| format!("{game} – {title}"));
+    scenes().into_iter().map(|s| (s.id, label(s.title, s.game))).collect()
 }
 
 async fn run(program: &str, args: &[&str]) -> String {
@@ -100,13 +92,14 @@ async fn run(program: &str, args: &[&str]) -> String {
 }
 
 async fn status() -> Status {
-    let state = fs::read(home().join(".local/state/cosmic-ext-ascii-wallpaper/state.json")).unwrap_or_default();
+    let state = fs::read(state_file()).unwrap_or_default();
     let state: serde_json::Value = serde_json::from_slice(&state).unwrap_or_default();
     let weather = &state["weather"];
     Status {
         running: run("systemctl", &["--user", "is-active", UNIT]).await == "active",
         profile: run("powerprofilesctl", &["get"]).await,
         game: state["seen"]["name"].as_str().map(str::to_owned),
+        game_scene: state["seen"]["appid"].as_str().is_some_and(|id| find_scene(id).is_some()),
         weather: weather["temp"].as_f64().map(|t| format!("{}, {t:.0} °C", weather["place"]["name"].as_str().unwrap_or("?"))),
         weather_city: weather["place"]["query"].as_str().unwrap_or_default().to_owned(),
         weather_error: state["weather_error"].as_str().map(str::to_owned),
@@ -114,15 +107,10 @@ async fn status() -> Status {
 }
 
 /// Let the wallpaper program draw one still frame with the saved settings.
-async fn draw_preview(scene: String, edit: u64) -> Result<PathBuf, String> {
+async fn draw_preview(edit: u64) -> Result<PathBuf, String> {
     let dir = std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, PathBuf::from);
     let file = dir.join(format!("cosmic-ext-ascii-wallpaper-preview-{}-{edit}.png", std::process::id()));
-    let mut command = Command::new("python");
-    command.arg(project().join("wallpaper.py")).arg("--preview").arg(&file);
-    if scene != "auto" {
-        command.args(["--appid", &scene]);
-    }
-    let out = command.output().await.map_err(|e| e.to_string())?;
+    let out = Command::new(wallpaper()).arg("--preview").arg(&file).output().await.map_err(|e| e.to_string())?;
     if out.status.success() { Ok(file) } else { Err("The preview could not be drawn.".into()) }
 }
 
@@ -139,8 +127,8 @@ impl App {
 
     fn refresh_preview(&mut self) -> Task<Message> {
         self.preview_busy = true;
-        let (scene, edit) = (self.config.scene.clone(), self.edit);
-        cosmic::task::future(async move { Message::Preview(edit, draw_preview(scene, edit).await) })
+        let edit = self.edit;
+        cosmic::task::future(async move { Message::Preview(edit, draw_preview(edit).await) })
     }
 
     fn scene_page(&self) -> Vec<Element<'_, Message>> {
@@ -157,21 +145,97 @@ impl App {
                 .into(),
         };
         let scene = self.scenes.iter().position(|(id, _)| *id == self.config.scene);
+        let sync = self.config.game_sync;
         let following = match &self.status.game {
-            Some(game) if self.config.scene == "auto" => format!("Now showing: {game}"),
-            _ => "Each game has its own scene".into(),
+            Some(game) if sync && self.status.game_scene => format!("Now showing: {game}"),
+            Some(game) if sync => format!("No scene for {game}: showing the one below"),
+            _ => "Shows the scene of the last Steam game you played".into(),
         };
+        let scene_name = if sync { "Scene for other games" } else { "Scene" };
         vec![
             widget::container(picture).max_width(720.0).center_x(Length::Fill).into(),
             settings::section()
                 .add(settings::item::builder("Live wallpaper").description("Also starts at login").toggler(self.status.running, Message::Enable))
-                .add(settings::item::builder("Scene").description(following).control(widget::dropdown(&self.scene_labels, scene, Message::Scene)))
+                .add(settings::item::builder("Follow my games").description(following).toggler(sync, Message::GameSync))
+                .add(settings::item::builder(scene_name).control(widget::dropdown(&self.scene_labels, scene, Message::Scene)))
                 .into(),
+            settings::section()
+                .title("Your own scenes")
+                .add(
+                    settings::item::builder("Scene folder")
+                        .description("Put scene files here. An AI assistant can draw them for you, see docs/AI_PROMPT.md")
+                        .control(widget::button::standard("Open").on_press(Message::OpenFolder)),
+                )
+                .into(),
+        ]
+    }
+
+    /// A group of switches: key in the settings file, name, explanation.
+    fn section(&self, title: &'static str, switches: &[(&'static str, &'static str, &'static str)]) -> Element<'_, Message> {
+        let mut section = settings::section().title(title);
+        for &(key, name, about) in switches {
+            let item = settings::item::builder(name);
+            let item = if about.is_empty() { item } else { item.description(about) };
+            section = section.add(item.toggler(self.config.on.get(key), move |on| Message::Switch(key, on)));
+        }
+        section.into()
+    }
+
+    fn panels_page(&self) -> Vec<Element<'_, Message>> {
+        vec![
+            self.section("Clock", &[("show_clock", "Clock", ""), ("show_seconds", "Seconds bar", ""), ("show_date", "Date", "")]),
+            self.section("Panels", &[("show_system", "System panel", "Its rows are on the Metrics page"), ("show_weather", "Weather panel", "")]),
             settings::section()
                 .title("Layout")
                 .add(settings::item::builder("Clock position").control(widget::dropdown(&self.clocks, Some(usize::from(self.config.clock_in_corner)), Message::Clock)))
                 .add(settings::item::builder("Space for the dock").description("Keeps the panels above it").control(pixels(self.config.bottom_margin)))
                 .into(),
+        ]
+    }
+
+    fn metrics_page(&self) -> Vec<Element<'_, Message>> {
+        vec![
+            self.section(
+                "Processor",
+                &[("show_cpu", "Load", ""), ("show_cores", "Every core", "One character per core"), ("show_cpu_details", "Details", "Clock speed, threads and system load")],
+            ),
+            self.section("Graphics card", &[("show_gpu", "Load and memory", ""), ("show_gpu_details", "Details", "Power, clock speed and fan")]),
+            self.section(
+                "Memory, disk and network",
+                &[
+                    ("show_ram", "Memory", ""),
+                    ("show_swap", "Swap", ""),
+                    ("show_disk", "System disk", "Space, reading and writing"),
+                    ("show_network", "Network", "Download and upload"),
+                ],
+            ),
+            self.section(
+                "Other",
+                &[
+                    ("show_temperatures", "Temperatures", ""),
+                    ("show_graphs", "Graphs", "The last 16 readings"),
+                    ("show_uptime", "Uptime", ""),
+                    ("show_power_profile", "Power profile", ""),
+                    ("show_game", "Last game", ""),
+                ],
+            ),
+        ]
+    }
+
+    fn effects_page(&self) -> Vec<Element<'_, Message>> {
+        vec![
+            self.section(
+                "Outside world",
+                &[
+                    ("day_night", "Day and night", "Off: always day"),
+                    ("weather_effects", "Weather in the scene", "Rain, snow, fog, clouds and wind of your city"),
+                    ("seasons", "Seasons", "Leaves, flowers, snow on the ground, birds and fireflies"),
+                ],
+            ),
+            self.section(
+                "Look",
+                &[("particles", "Particles", "Smoke, sparks, bubbles and the like"), ("glow", "Glow", "Soft light around bright things"), ("vignette", "Darker corners", "")],
+            ),
         ]
     }
 
@@ -197,6 +261,10 @@ impl App {
                 )
                 .add(settings::item("Current weather", widget::text::body(report)))
                 .into(),
+            self.section(
+                "Weather panel",
+                &[("show_weather_details", "Feels like and wind", ""), ("show_sun_times", "Sunrise and sunset", ""), ("show_season", "Season", "")],
+            ),
             widget::text::caption("Rain, snow, fog, clouds, wind, sunrise and sunset in the scene follow this city. Press Enter to look it up.").into(),
         ]
     }
@@ -210,11 +278,10 @@ impl App {
             _ => "Performance",
         };
         vec![
-            settings::section()
-                .title("Motion")
-                .add(settings::item::builder("Animate the scene").toggler(c.animate, Message::Animate))
-                .add(settings::item::builder("Keep moving while a game runs").description("Off leaves more power for the game").toggler(c.animate_while_gaming, Message::Gaming))
-                .into(),
+            self.section(
+                "Motion",
+                &[("animate", "Animate the scene", ""), ("animate_while_gaming", "Keep moving while a game runs", "Off leaves more power for the game")],
+            ),
             settings::section()
                 .title("Power profile")
                 .add(settings::item("Current profile", widget::text::body(profile)))
@@ -262,15 +329,21 @@ impl Application for App {
         let mut nav = nav_bar::Model::default();
         for (page, name, symbol) in [
             (Page::Scene, "Scene", "preferences-desktop-wallpaper-symbolic"),
+            (Page::Panels, "Clock and panels", "preferences-system-time-symbolic"),
+            (Page::Metrics, "Metrics", "utilities-system-monitor-symbolic"),
             (Page::Weather, "Weather", "weather-few-clouds-symbolic"),
+            (Page::Effects, "Effects", "applications-graphics-symbolic"),
             (Page::Motion, "Motion and power", "preferences-power-and-battery-symbolic"),
         ] {
             nav.insert().text(name).icon(icon::from_name(symbol)).data(page);
         }
         // `cosmic-ext-ascii-wallpaper-settings weather` opens that page.
         let page = match std::env::args().nth(1).as_deref() {
-            Some("weather") => 1,
-            Some("motion") => 2,
+            Some("panels") => 1,
+            Some("metrics") => 2,
+            Some("weather") => 3,
+            Some("effects") => 4,
+            Some("motion") => 5,
             _ => 0,
         };
         nav.activate_position(page);
@@ -278,7 +351,7 @@ impl Application for App {
             Ok(config) => (config, None),
             Err(error) => (Config::default(), Some(error)),
         };
-        let scenes = scenes();
+        let scenes = scene_list();
         let mut app = App {
             core,
             nav,
@@ -329,6 +402,25 @@ impl Application for App {
                 });
             }
             Message::Enabled(running) => self.status.running = running,
+            Message::GameSync(on) => {
+                self.config.game_sync = on;
+                return self.changed();
+            }
+            Message::Switch(key, on) => {
+                self.config.on.set(key, on);
+                return self.changed();
+            }
+            Message::OpenFolder => {
+                let folder = personal_scenes();
+                if let Err(e) = fs::create_dir_all(&folder) {
+                    self.error = Some(format!("{}: {e}", folder.display()));
+                    return Task::none();
+                }
+                return cosmic::task::future(async move {
+                    run("xdg-open", &[&folder.to_string_lossy()]).await;
+                    Message::Tick
+                });
+            }
             Message::Scene(i) => {
                 self.config.scene = self.scenes[i].0.clone();
                 return self.changed();
@@ -347,14 +439,6 @@ impl Application for App {
                 self.status.weather_error = None;
                 return self.changed();
             }
-            Message::Animate(on) => {
-                self.config.animate = on;
-                return self.changed();
-            }
-            Message::Gaming(on) => {
-                self.config.animate_while_gaming = on;
-                return self.changed();
-            }
             Message::FpsPerformance(v) => {
                 self.config.fps_performance = v;
                 return self.changed();
@@ -368,7 +452,15 @@ impl Application for App {
                 return self.refresh_preview();
             }
             Message::Save(_) => {}
-            Message::Tick => return cosmic::task::future(async { Message::Status(status().await) }),
+            Message::Tick => {
+                // scenes that were added while the window is open
+                let scenes = scene_list();
+                if scenes != self.scenes {
+                    self.scene_labels = scenes.iter().map(|(_, label)| label.clone()).collect();
+                    self.scenes = scenes;
+                }
+                return cosmic::task::future(async { Message::Status(status().await) });
+            }
             Message::Status(status) => self.status = status,
             Message::Preview(edit, result) => {
                 if let Ok(file) = &result {
@@ -388,6 +480,9 @@ impl Application for App {
     fn view(&self) -> Element<'_, Message> {
         let space = cosmic::theme::spacing();
         let (title, mut parts) = match self.nav.active_data::<Page>() {
+            Some(Page::Panels) => ("Clock and panels", self.panels_page()),
+            Some(Page::Metrics) => ("Metrics", self.metrics_page()),
+            Some(Page::Effects) => ("Effects", self.effects_page()),
             Some(Page::Weather) => ("Weather", self.weather_page()),
             Some(Page::Motion) => ("Motion and power", self.motion_page()),
             _ => ("Scene", self.scene_page()),
@@ -411,9 +506,15 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("cosmic-ext-ascii-wallpaper-test-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         // SAFETY: the only test in this program that touches the environment.
-        unsafe { std::env::set_var("HOME", &dir) };
+        unsafe {
+            std::env::set_var("HOME", &dir);
+            for key in ["XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"] {
+                std::env::remove_var(key);
+            }
+            std::env::set_var("ASCII_WALLPAPER_SCENES", concat!(env!("CARGO_MANIFEST_DIR"), "/../scenes"));
+        }
         let (mut app, _) = App::init(Core::default(), ());
-        assert!(app.scenes.len() > 13, "all scenes are offered");
+        assert!(app.scenes.len() >= 13, "all scenes are offered");
         let pinned = app.scenes.iter().position(|(id, _)| id == "275850").unwrap();
         for message in [
             Message::Scene(pinned),
@@ -421,8 +522,9 @@ mod tests {
             Message::Margin(120),
             Message::City(" Vienna ".into()),
             Message::CitySubmit,
-            Message::Animate(false),
-            Message::Gaming(true),
+            Message::GameSync(false),
+            Message::Switch("animate", false),
+            Message::Switch("show_disk", true),
             Message::FpsPerformance(48),
             Message::FpsBalanced(12),
         ] {
@@ -432,17 +534,27 @@ mod tests {
         assert!(!dir.join(".config/cosmic-ext-ascii-wallpaper/config.toml").exists(), "older edits are not saved");
         let _ = app.update(Message::Save(app.edit));
         assert_eq!(app.error, None);
-        let expected = Config {
+        let mut expected = Config {
             city: "Vienna".into(),
+            game_sync: false,
             scene: "275850".into(),
             clock_in_corner: true,
             bottom_margin: 120,
-            animate: false,
-            animate_while_gaming: true,
             fps_performance: 48,
             fps_balanced: 12,
+            ..Config::default()
         };
+        (expected.on.animate, expected.on.show_disk) = (false, true);
         assert_eq!(Config::load().unwrap(), expected);
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// No switch may be forgotten in the app, or stand there twice.
+    #[test]
+    fn every_switch_is_in_the_app() {
+        let source = include_str!("main.rs");
+        for key in ascii_wallpaper_common::Switches::KEYS {
+            assert_eq!(source.matches(&format!("(\"{key}\", \"")).count(), 1, "{key}");
+        }
     }
 }
