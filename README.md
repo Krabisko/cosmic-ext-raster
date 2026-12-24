@@ -18,7 +18,7 @@ Live wallpapers made of coloured text characters, for the [COSMIC](https://syste
 
 ## Install
 
-You need Rust 1.88 or newer, a C compiler, `pkg-config`, the development files of cairo, wayland and
+You need Rust 1.93 or newer, a C compiler, `pkg-config`, the development files of cairo, wayland and
 libxkbcommon, and a graphics card with Vulkan. A Nerd Font such as JetBrainsMono looks best.
 
 - Arch Linux: `sudo pacman -S --needed rust base-devel cairo wayland libxkbcommon ttf-jetbrains-mono-nerd`

@@ -45,6 +45,16 @@ How to work:
   the toolkit art/paint.py does that for you (it needs python-numpy and python-pillow): it paints on
   960 x 528 pixels, turns them into characters, and has trees, mountains, water, glow and moving
   parts. art/themes.py shows how it is used.
+  Put your program in a folder of your own and start it like this:
+      export SCENE_FOLDER=~/.local/share/cosmic-ext-ascii-wallpaper/scenes
+      PYTHONPATH=art python my_scene.py
+  The smallest program:
+      from paint import H, W, Scene
+      s = Scene(1)                                     # 1 = seed for the random textures
+      s.land(s.line(400, 20), (90, 140, 80), (30, 60, 40))
+      with s.move("bob", amp=2, period=7, glow=0.4):   # a kind of movement and its options
+          s.ball(480, 330, 40, (255, 150, 60))
+      s.save("NAME", title="My scene", accent="#ff9a3c")
 - Without a way to run commands, write the file directly: use many small layers, each with its own
   r= and c=, rather than one huge one, and count the columns of every line.
 

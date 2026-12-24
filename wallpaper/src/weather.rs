@@ -134,3 +134,18 @@ pub fn fetch(city: &str, known: Option<Place>) -> Result<Weather, String> {
     };
     read(place).ok_or_else(|| "the weather service sent an unknown answer".into())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Asks the real service: cargo test -- --ignored
+    #[test]
+    #[ignore = "needs the internet"]
+    fn asks_the_service() {
+        let w = fetch("Vienna", None).unwrap();
+        assert!((w.place.lat - 48.2).abs() < 0.5 && (-40.0..50.0).contains(&w.temp) && w.sunrise < w.sunset, "{w:?}");
+        assert_eq!(fetch("Vienna", Some(w.place.clone())).unwrap().place, w.place);
+        assert!(fetch("Qqqqzzzzxx", None).unwrap_err().contains("not found"));
+    }
+}

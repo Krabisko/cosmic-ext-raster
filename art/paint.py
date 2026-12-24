@@ -6,6 +6,7 @@ Things that move are painted inside `with s.move(kind, ...)`; the kinds are expl
 sway, bob, orbit, fly, drop, scroll, flow, fall, swirl, shimmer, pulse, flicker, blink.
 """
 import math
+import os
 import random
 from contextlib import contextmanager
 from pathlib import Path
@@ -19,7 +20,7 @@ W, H = COLS * CW, ROWS * CH
 YY, XX = np.mgrid[0:H, 0:W]
 RAMP = " .',:;~+=icvzxunXaeoZOQ0#%&8@"
 KEYS = "".join(chr(i) for i in [*range(33, 127), *range(0xC0, 0x180)] if chr(i) not in "-=")
-OUT = Path(__file__).parent.parent / "scenes"
+OUT = Path(os.environ.get("SCENE_FOLDER") or Path(__file__).parent.parent / "scenes")
 LAMP = (255, 222, 112)
 
 
@@ -454,5 +455,5 @@ class Scene:
             "{}=#{:02x}{:02x}{:02x}".format(k, *table[KEYS.index(k) * 3:KEYS.index(k) * 3 + 3])
             for k in sorted(used, key=KEYS.index))
             + "".join(" {}=#{:02x}{:02x}{:02x}".format(KEYS[colors + i], *c) for c, i in extra.items()))
-        OUT.mkdir(exist_ok=True)
+        OUT.mkdir(parents=True, exist_ok=True)
         (OUT / f"{name}.txt").write_text("\n".join(head + blocks) + "\n")
