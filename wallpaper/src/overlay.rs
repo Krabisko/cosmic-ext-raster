@@ -7,16 +7,12 @@ use crate::scene::Rgb;
 use crate::times::{Phase, Season};
 use crate::weather::{Icon, Weather, describe};
 use crate::world::tone;
-use ascii_wallpaper_common::Config;
+use ascii_wallpaper_common::{Config, PANEL_EDGE, PANEL_WIDTH as WIDE, SCREEN, TH, TW, WEATHER_LINES};
 use cairo::{Antialias, Context, FontOptions, FontSlant, FontWeight, Format, HintMetrics, ImageSurface, LinearGradient};
 use chrono::{DateTime, Local, Timelike};
 
-/// Text cell on a 1920 pixel wide screen.
-const TW: f64 = 8.0;
-const TH: f64 = 17.0;
 /// Panel width in characters.
-const PANEL: usize = 68;
-const WIDE: f64 = PANEL as f64 * TW;
+const PANEL: usize = (WIDE / TW) as usize;
 const WARM: Rgb = [255.0, 215.0, 130.0];
 
 fn picture(icon: Icon, night: bool) -> [&'static str; 5] {
@@ -141,7 +137,7 @@ type Drawn = Result<(), cairo::Error>;
 impl Overlay {
     pub fn draw(size: Grid, facts: &Facts) -> Result<Self, cairo::Error> {
         let mut surface = ImageSurface::create(Format::ARgb32, size.width as i32, size.height as i32)?;
-        let k = size.width as f64 / 1920.0;
+        let k = size.width as f64 / SCREEN;
         let light = {
             let cr = Context::new(&surface)?;
             cr.scale(k, k);
@@ -159,16 +155,15 @@ impl Overlay {
                 pixels: facts.config.pixels,
             };
             let on = &facts.config.on;
-            let bottom = pen.height * (1.0 - facts.config.bottom_margin as f64 / size.logical_height as f64) - 8.0;
+            let bottom = facts.config.panel_bottom(pen.height, size.logical_height.into());
             if on.show_system {
-                pen.system(24.0, bottom, facts)?;
+                pen.system(PANEL_EDGE, bottom, facts)?;
             }
-            let mut above = bottom;
             if on.show_weather {
-                above = pen.weather(1920.0 - 24.0 - WIDE, bottom, facts)?;
+                pen.weather(SCREEN - PANEL_EDGE - WIDE, bottom, facts)?;
             }
             if on.show_clock {
-                pen.clock(facts, facts.config.clock_in_corner.then_some(above))?;
+                pen.clock(facts)?;
             }
             pen.light
         };
@@ -416,12 +411,11 @@ impl Pen<'_> {
         Ok(())
     }
 
-    /// Returns the top edge of the panel.
-    fn weather(&self, x: f64, bottom: f64, facts: &Facts) -> Result<f64, cairo::Error> {
+    fn weather(&self, x: f64, bottom: f64, facts: &Facts) -> Drawn {
         let (on, now) = (&facts.config.on, &facts.now);
         let hms = |h: f64| format!("{:02}:{:02}", h as i64, (h.fract() * 60.0).round() as i64 % 60);
-        let y = bottom - 9.0 * TH;
-        self.panel(x, y, 9, "weather")?;
+        let y = bottom - WEATHER_LINES as f64 * TH;
+        self.panel(x, y, WEATHER_LINES, "weather")?;
         let Some(w) = facts.weather else {
             if facts.config.city.is_empty() {
                 self.text(x + 2.0 * TW, y + 1.5 * TH, "set your city in the app", self.color, 1.0)?;
@@ -432,7 +426,7 @@ impl Pen<'_> {
             if on.show_season {
                 self.text(x + 2.0 * TW, y + 6.4 * TH, facts.season.name(), self.color, 0.75)?;
             }
-            return Ok(y);
+            return Ok(());
         };
         let (icon, text) = describe(w.code);
         let rgb = match icon {
@@ -472,18 +466,19 @@ impl Pen<'_> {
         for (i, (line, rgb, alpha)) in lines.iter().enumerate() {
             self.text(x + 20.0 * TW, y + (1.4 + i as f64 * 1.18) * TH, line, *rgb, *alpha)?;
         }
-        Ok(y)
+        Ok(())
     }
 
     /// Big digits with a colour gradient, a shadow, and light spilling onto the scene.
-    fn clock(&mut self, facts: &Facts, above: Option<f64>) -> Drawn {
+    fn clock(&mut self, facts: &Facts) -> Drawn {
         let (cr, now, on) = (self.cr, &facts.now, &facts.config.on);
-        let (sx, sy) = if above.is_some() { (2, 1) } else { (4, 2) };
-        let (bw, bh) = (sx as f64 * TW, sy as f64 * TH);
+        let place = facts.config.clock_box(self.height, self.size.logical_height.into());
+        let (left, top, width, high, small) = (place.left, place.top, place.width, place.digits, place.text);
+        let (bw, bh) = (4.0 * TW * place.scale, 2.0 * TH * place.scale);
+        // The number of characters per block follows the size, so that these stay about as large.
+        let (sx, sy) = if place.scale < 0.75 { (2, 1) } else if place.scale < 1.5 { (4, 2) } else { (8, 4) };
+        let char_size = bw / (sx as f64 * TW);
         let glyphs: Vec<_> = now.format("%H:%M").to_string().chars().map(digit).collect();
-        let width = (glyphs.iter().map(|g| g[0].len() + 1).sum::<usize>() - 1) as f64 * bw;
-        let left = if above.is_some() { 1920.0 - 24.0 - (WIDE + width) / 2.0 } else { (1920.0 - width) / 2.0 };
-        let top = above.map_or(self.height * 0.40 - 8.0 * TH, |y| y - 11.5 * TH);
         let (mut blocks, mut x) = (Vec::new(), left);
         for g in &glyphs {
             for (r, bits) in g.iter().enumerate() {
@@ -491,11 +486,11 @@ impl Pen<'_> {
             }
             x += (g[0].len() + 1) as f64 * bw;
         }
-        let high = 7.0 * bh;
         for (grow, alpha) in [(13.0, 0.10), (8.0, 0.16), (4.0, 0.30)] {
             // soft dark edge
+            let grow = grow * small;
             for (bx, by) in &blocks {
-                cr.rectangle(bx - grow, by - grow + 3.0, bw + 2.0 * grow, bh + 2.0 * grow);
+                cr.rectangle(bx - grow, by - grow + 3.0 * small, bw + 2.0 * grow, bh + 2.0 * grow);
             }
             cr.set_source_rgba(0.01, 0.015, 0.05, alpha);
             cr.fill()?;
@@ -507,17 +502,21 @@ impl Pen<'_> {
         }
         let hashes = "#".repeat(sx);
         for shadow in [true, false] {
-            let off = if shadow { 5.0 } else { 0.0 };
+            let off = if shadow { 5.0 * small } else { 0.0 };
             if shadow { self.source(scale(self.accent, 0.35), 0.8) } else { cr.set_source(&shade)? }
             for (bx, by) in &blocks {
                 if self.pixels {
                     cr.rectangle(bx + off, by + off, bw, bh);
                     continue;
                 }
+                cr.save()?;
+                cr.translate(bx + off, by + off);
+                cr.scale(char_size, char_size);
                 for k in 0..sy {
-                    cr.move_to(bx + off, by + off + (k as f64 + 0.76) * TH);
+                    cr.move_to(0.0, (k as f64 + 0.76) * TH);
                     cr.show_text(&hashes)?;
                 }
+                cr.restore()?;
             }
             cr.fill()?;
         }
@@ -528,8 +527,8 @@ impl Pen<'_> {
         let light = scale(self.accent, glow);
         for (bx, by) in &blocks {
             let (r0, c0) = (((by + offset) / cell_h) as usize, (bx / cell_w) as usize);
-            for r in r0..(r0 + (bh / cell_h).round() as usize).min(self.size.rows) {
-                for c in c0..(c0 + (bw / cell_w).round() as usize).min(self.size.cols) {
+            for r in r0..(r0 + ((bh / cell_h).round() as usize).max(1)).min(self.size.rows) {
+                for c in c0..(c0 + ((bw / cell_w).round() as usize).max(1)).min(self.size.cols) {
                     self.light[r * self.size.cols + c] = [light[0], light[1], light[2], 0.0];
                 }
             }
@@ -540,12 +539,16 @@ impl Pen<'_> {
         if lines == 0 {
             return Ok(());
         }
-        let n = if above.is_some() { 31 } else { 60 };
-        let mut y = top + high + 0.5 * TH;
-        let bar = left + (width - (n + 2) as f64 * TW) / 2.0;
+        // Below the digits, with x = 0 in the middle.
+        cr.save()?;
+        cr.translate(left + width / 2.0, top + high);
+        cr.scale(small, small);
+        let n = (31.0 + 58.0 * (place.scale - 0.5).clamp(0.0, 0.5)).round() as usize;
+        let mut y = 0.5 * TH;
+        let bar = (n + 2) as f64 * TW / -2.0;
         let wide = (if on.show_seconds { n + 4 } else { 0 }).max(date.len() + 4) as f64 * TW;
         cr.set_source_rgba(0.02, 0.03, 0.08, 0.62);
-        cr.rectangle(left + (width - wide) / 2.0, y - 2.0, wide, lines as f64 * TH + 8.0);
+        cr.rectangle(wide / -2.0, y - 2.0, wide, lines as f64 * TH + 8.0);
         cr.fill()?;
         if on.show_seconds {
             if facts.moving {
@@ -559,7 +562,8 @@ impl Pen<'_> {
             }
             y += 1.15 * TH;
         }
-        self.text(left + (width - date.len() as f64 * TW) / 2.0, y, &date, self.color, 1.0)
+        self.text(date.len() as f64 * TW / -2.0, y, &date, self.color, 1.0)?;
+        cr.restore()
     }
 }
 

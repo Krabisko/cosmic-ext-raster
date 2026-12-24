@@ -37,7 +37,7 @@ pub fn run(out: &str, args: &[String]) -> Result<(), String> {
             }
             "--set" => {
                 let (key, new) = value.split_once('=').ok_or("--set needs KEY=VALUE")?;
-                let line = if matches!(new, "true" | "false") || new.parse::<i64>().is_ok() { value.clone() } else { format!("{key} = {new:?}") };
+                let line = if matches!(new, "true" | "false") || new.parse::<f64>().is_ok_and(f64::is_finite) { value.clone() } else { format!("{key} = {new:?}") };
                 // The settings in use, with this line on top.
                 let mut text: toml_edit::DocumentMut = config.apply("").and_then(|t| t.parse()).map_err(|e| e.to_string())?;
                 let new: toml_edit::DocumentMut = line.parse().map_err(|_| format!("--set {value}: not a setting"))?;

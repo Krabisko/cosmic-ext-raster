@@ -24,7 +24,7 @@ bundled scenes come in both; the one for pixels is in a folder `pixels` beside t
 same name. By hand, 320 is plenty. `r`, `c`, distances and speeds of layers count in the scene's own
 characters; the place of `smoke@column,row` always counts on the usual grid of 320 by 88.
 
-These parts are covered: the clock by columns 85 to 235, rows 23 to 50; the panels by columns 4 to 96
+These parts are covered: the clock, unless it was moved, by columns 85 to 235, rows 23 to 50; the panels by columns 4 to 96
 and 224 to 316, rows 67 to 81 (from row 55 with all metrics on). Put the important things between
 them and at the sides.
 

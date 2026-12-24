@@ -1,6 +1,8 @@
 //! Settings window for the ASCII live wallpaper, in the style of COSMIC Settings.
 
-use ascii_wallpaper_common::{Config, NAME, find_scene, personal_scenes, scenes, state_file};
+mod clock_area;
+
+use ascii_wallpaper_common::{ClockPlace, Config, NAME, find_scene, personal_scenes, scenes, state_file};
 use cosmic::app::{Core, Settings, Task};
 use cosmic::iced::{Alignment, Length, Size, Subscription};
 use cosmic::widget::{self, icon, nav_bar, settings};
@@ -8,6 +10,8 @@ use cosmic::{Application, ApplicationExt, Element, executor};
 use std::{fs, path::PathBuf, time::Duration};
 use tokio::process::Command;
 
+/// Height of the preview picture when it is 1920 wide.
+const PREVIEW_HEIGHT: f64 = 1080.0;
 const UNIT: &str = "cosmic-ext-ascii-wallpaper.service";
 
 /// The wallpaper program: next to this one, or wherever the system finds it.
@@ -41,6 +45,11 @@ enum Message {
     OpenFolder,
     Switch(&'static str, bool),
     Clock(usize),
+    ClockSize(i64),
+    ClockX(i64),
+    ClockY(i64),
+    /// Dragged: the new upper left corner on a screen 1920 wide.
+    ClockMoved(f64, f64),
     Margin(i64),
     City(String),
     CitySubmit,
@@ -163,9 +172,9 @@ impl App {
         cosmic::task::future(async move { Message::Preview(edit, draw_preview(edit).await) })
     }
 
-    fn scene_page(&self) -> Vec<Element<'_, Message>> {
+    fn picture(&self) -> Element<'_, Message> {
         let space = cosmic::theme::spacing();
-        let picture: Element<_> = match &self.preview {
+         match &self.preview {
             Some(handle) => widget::image(handle.clone())
                 .content_fit(cosmic::iced::ContentFit::Contain)
                 .border_radius([space.space_xs as f32; 4])
@@ -175,7 +184,20 @@ impl App {
                 .center_x(Length::Fill)
                 .center_y(Length::Fixed(280.0))
                 .into(),
-        };
+        }
+    }
+
+    /// The preview with the clock ready to be dragged.
+    fn clock_picture(&self) -> Element<'_, Message> {
+        let mut layers = vec![self.picture()];
+        if self.preview.is_some() && self.config.on.show_clock {
+            let clock = self.config.clock_box(PREVIEW_HEIGHT, PREVIEW_HEIGHT);
+            layers.push(widget::canvas(clock_area::ClockArea { clock }).width(Length::Fill).height(Length::Fill).into());
+        }
+        cosmic::iced::widget::Stack::with_children(layers).into()
+    }
+
+    fn scene_page(&self) -> Vec<Element<'_, Message>> {
         let scene = self.scenes.iter().position(|(id, _)| *id == self.config.scene);
         let sync = self.config.game_sync;
         let following = match &self.status.game {
@@ -185,7 +207,7 @@ impl App {
         };
         let scene_name = if sync { "Scene for other games" } else { "Scene" };
         vec![
-            widget::container(picture).max_width(720.0).center_x(Length::Fill).into(),
+            widget::container(self.picture()).max_width(720.0).center_x(Length::Fill).into(),
             settings::section()
                 .add(settings::item::builder("Live wallpaper").description("Also starts at login").toggler(self.status.running, Message::Enable))
                 .add(settings::item::builder("Follow my games").description(following).toggler(sync, Message::GameSync))
@@ -215,12 +237,22 @@ impl App {
     }
 
     fn panels_page(&self) -> Vec<Element<'_, Message>> {
+        let place = ClockPlace::ALL.iter().position(|p| *p == self.config.clock);
+        let (x, y) = self.config.clock_box(PREVIEW_HEIGHT, PREVIEW_HEIGHT).percent(PREVIEW_HEIGHT);
+        let (low, high) = Config::CLOCK_SIZES;
         vec![
+            widget::container(self.clock_picture()).max_width(720.0).center_x(Length::Fill).into(),
+            settings::section()
+                .title("Clock size and position")
+                .add(settings::item::builder("Position").description("Or drag the clock in the picture").control(widget::dropdown(&self.clocks, place, Message::Clock)))
+                .add(settings::item::builder("Size").control(slider(self.config.clock_size, low..=high, 1, Message::ClockSize, "%")))
+                .add(settings::item::builder("Left to right").control(slider(x.round() as i64, 0..=100, 1, Message::ClockX, "%")))
+                .add(settings::item::builder("Top to bottom").control(slider(y.round() as i64, 0..=100, 1, Message::ClockY, "%")))
+                .into(),
             self.section("Clock", &[("show_clock", "Clock", ""), ("show_seconds", "Seconds bar", ""), ("show_date", "Date", "")]),
             self.section("Panels", &[("show_system", "System panel", "Its rows are on the Metrics page"), ("show_weather", "Weather panel", "")]),
             settings::section()
                 .title("Layout")
-                .add(settings::item::builder("Clock position").control(widget::dropdown(&self.clocks, Some(usize::from(self.config.clock_in_corner)), Message::Clock)))
                 .add(settings::item::builder("Space for the dock").description("Keeps the panels above it").control(pixels(self.config.bottom_margin)))
                 .into(),
         ]
@@ -392,7 +424,7 @@ impl Application for App {
             city: config.city.clone(),
             scene_labels: scenes.iter().map(|(_, label)| label.clone()).collect(),
             scenes,
-            clocks: vec!["Center", "Bottom right"],
+            clocks: vec!["Center", "Bottom right", "Custom"],
             styles: vec!["ASCII characters", "Pixels"],
             config,
             status: Status::default(),
@@ -472,7 +504,27 @@ impl Application for App {
                 return self.changed();
             }
             Message::Clock(i) => {
-                self.config.clock_in_corner = i == 1;
+                if let Some(place) = ClockPlace::ALL.get(i) {
+                    self.config.place_clock(*place, PREVIEW_HEIGHT);
+                    return self.changed();
+                }
+            }
+            Message::ClockSize(v) => {
+                self.config.clock_size = v;
+                return self.changed();
+            }
+            Message::ClockX(v) => {
+                self.config.place_clock(ClockPlace::Custom, PREVIEW_HEIGHT);
+                self.config.clock_x = v as f64;
+                return self.changed();
+            }
+            Message::ClockY(v) => {
+                self.config.place_clock(ClockPlace::Custom, PREVIEW_HEIGHT);
+                self.config.clock_y = v as f64;
+                return self.changed();
+            }
+            Message::ClockMoved(left, top) => {
+                self.config.move_clock(left, top, PREVIEW_HEIGHT);
                 return self.changed();
             }
             Message::Margin(v) => {
@@ -567,6 +619,9 @@ mod tests {
         for message in [
             Message::Scene(pinned),
             Message::Clock(1),
+            Message::ClockSize(120),
+            Message::ClockMoved(-50.0, 300.0), // becomes custom, half the number for the same size
+            Message::ClockY(70),
             Message::Style(1),
             Message::Margin(120),
             Message::City(" Vienna ".into()),
@@ -588,7 +643,10 @@ mod tests {
             game_sync: false,
             scene: "275850".into(),
             pixels: true,
-            clock_in_corner: true,
+            clock: ClockPlace::Custom,
+            clock_size: 60,
+            clock_x: 0.0,
+            clock_y: 70.0,
             bottom_margin: 120,
             fps_performance: 48,
             fps_balanced: 12,

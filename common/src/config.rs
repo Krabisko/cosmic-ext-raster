@@ -1,6 +1,7 @@
 //! config.toml. Comments and unknown keys in the file are kept.
 
-use crate::config_file;
+use crate::clock::tenths;
+use crate::{ClockPlace, config_file};
 use std::{fs, io, path::Path};
 use toml_edit::{DocumentMut, Item, TomlError, value};
 
@@ -74,7 +75,12 @@ pub struct Config {
     pub scene: String,
     /// Coloured squares instead of characters.
     pub pixels: bool,
-    pub clock_in_corner: bool,
+    pub clock: ClockPlace,
+    /// In percent of the usual size at that place.
+    pub clock_size: i64,
+    /// For `ClockPlace::Custom`, in percent of the free room: 0 = left or top edge, 100 = right or bottom edge.
+    pub clock_x: f64,
+    pub clock_y: f64,
     pub bottom_margin: i64,
     pub font: String,
     pub fps_performance: i64,
@@ -89,7 +95,10 @@ impl Default for Config {
             game_sync: true,
             scene: "default".into(),
             pixels: false,
-            clock_in_corner: false,
+            clock: ClockPlace::Center,
+            clock_size: 100,
+            clock_x: 50.0,
+            clock_y: 34.0,
             bottom_margin: 80,
             font: "JetBrainsMono NFM".into(),
             fps_performance: 30,
@@ -100,11 +109,18 @@ impl Default for Config {
 }
 
 impl Config {
+    /// Smallest and largest `clock_size`.
+    pub const CLOCK_SIZES: (i64, i64) = (25, 200);
+
     pub fn parse(text: &str) -> Result<Self, TomlError> {
         let doc: DocumentMut = text.parse()?;
         let d = Self::default();
         let string = |key: &str| doc.get(key).and_then(Item::as_str).map(str::to_owned);
         let number = |key: &str, or: i64| doc.get(key).and_then(Item::as_integer).unwrap_or(or);
+        let percent = |key: &str, or: f64| {
+            let item = doc.get(key).and_then(|v| v.as_float().or(v.as_integer().map(|v| v as f64)));
+            item.filter(|v| v.is_finite()).map_or(or, tenths)
+        };
         let flag = |key: &str| doc.get(key).and_then(Item::as_bool);
         // Before `game_sync` existed, scene = "auto" followed the game and any other value did not.
         let scene = string("scene").filter(|s| !s.is_empty());
@@ -120,7 +136,10 @@ impl Config {
             game_sync: flag("game_sync").unwrap_or(picked.is_none()),
             scene: picked.unwrap_or(d.scene),
             pixels: string("style").is_some_and(|s| s == "pixels"),
-            clock_in_corner: string("clock").is_some_and(|s| s == "bottom-right"),
+            clock: string("clock").and_then(|s| ClockPlace::ALL.into_iter().find(|p| p.name() == s)).unwrap_or(d.clock),
+            clock_size: number("clock_size", d.clock_size).clamp(Self::CLOCK_SIZES.0, Self::CLOCK_SIZES.1),
+            clock_x: percent("clock_x", d.clock_x),
+            clock_y: percent("clock_y", d.clock_y),
             bottom_margin: number("bottom_margin", d.bottom_margin).clamp(0, 400),
             font: string("font").unwrap_or(d.font),
             fps_performance: number("fps_performance", d.fps_performance).clamp(1, 60),
@@ -146,7 +165,10 @@ impl Config {
         set("game_sync", value(self.game_sync));
         set("scene", value(&self.scene));
         set("style", value(if self.pixels { "pixels" } else { "ascii" }));
-        set("clock", value(if self.clock_in_corner { "bottom-right" } else { "center" }));
+        set("clock", value(self.clock.name()));
+        set("clock_size", value(self.clock_size));
+        set("clock_x", value(self.clock_x));
+        set("clock_y", value(self.clock_y));
         set("bottom_margin", value(self.bottom_margin));
         set("font", value(&self.font));
         set("fps_performance", value(self.fps_performance));
@@ -233,6 +255,16 @@ mod tests {
         assert_eq!(Config::parse("").unwrap(), Config::default());
         assert!(Config::parse("city = ").is_err());
         assert_eq!(Config::parse("fps_balanced = 900\nshow_cpu = 3").unwrap().fps_balanced, 60);
+    }
+
+    #[test]
+    fn clock_settings() {
+        let read = |text: &str| Config::parse(text).map(|c| (c.clock, c.clock_size, c.clock_x, c.clock_y)).unwrap();
+        assert_eq!(read("clock = \"bottom-right\""), (ClockPlace::BottomRight, 100, 50.0, 34.0));
+        assert_eq!(read("clock = \"custom\"\nclock_size = 130\nclock_x = 7\nclock_y = 33.33"), (ClockPlace::Custom, 130, 7.0, 33.3));
+        assert_eq!(read("clock = \"moon\"\nclock_size = 9000\nclock_x = -4\nclock_y = nan"), (ClockPlace::Center, 200, 0.0, 34.0));
+        let config = Config { clock: ClockPlace::Custom, clock_size: 60, clock_x: 12.3, clock_y: 100.0, ..Config::default() };
+        assert_eq!(Config::parse(&config.apply("").unwrap()).unwrap(), config);
     }
 
     #[test]

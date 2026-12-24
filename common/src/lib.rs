@@ -1,8 +1,10 @@
 //! What the wallpaper and its settings app share: the settings file, folders and the list of scenes.
 
+mod clock;
 mod config;
 mod scenes;
 
+pub use clock::{ClockBox, ClockPlace, PANEL_EDGE, PANEL_WIDTH, SCREEN, TH, TW, WEATHER_LINES};
 pub use config::{Config, Switches};
 pub use scenes::{Scene, find_scene, scene_folders, scenes};
 

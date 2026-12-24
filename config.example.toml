@@ -10,7 +10,10 @@ style = "ascii"         # or "pixels": the same scenes as pixel art
 # City for weather, sunrise and sunset. Sent to open-meteo.com. Empty = no lookups.
 city = ""
 
-clock = "center"        # or "bottom-right"
+clock = "center"        # or "bottom-right" (half as large), or "custom": at clock_x and clock_y
+clock_size = 100        # percent of the usual size, 25 to 200
+clock_x = 50.0          # only for "custom", in percent: 0 = left edge, 100 = right edge
+clock_y = 34.0          # 0 = top, 100 = bottom
 bottom_margin = 80      # pixels kept free for the dock
 font = "JetBrainsMono NFM"
 fps_performance = 30    # frames per second in the "performance" power profile
