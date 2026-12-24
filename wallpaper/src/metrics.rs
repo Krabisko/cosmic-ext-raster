@@ -55,7 +55,6 @@ pub struct Metrics {
     pub cpu_past: Vec<f64>,
     pub gpu_past: Vec<f64>,
     pub ram_past: Vec<f64>,
-    pub net_past: Vec<f64>,
 }
 
 #[derive(Default)]
@@ -65,7 +64,7 @@ pub struct Reader {
     disk: Option<(Instant, f64, f64)>,
     net: Option<(Instant, f64, f64)>,
     nvml: Option<Option<Nvml>>,
-    past: [VecDeque<f64>; 4],
+    past: [VecDeque<f64>; 3],
 }
 
 fn number(path: impl AsRef<Path>) -> Option<f64> {
@@ -112,12 +111,12 @@ impl Reader {
             });
             (m.net_down, m.net_up) = per_second(&mut self.net, now);
         }
-        let news = [Some(m.cpu), m.gpu.as_ref().map(|g| g.load), Some(m.ram.percent()), Some(m.net_down + m.net_up)];
+        let news = [Some(m.cpu), m.gpu.as_ref().map(|g| g.load), Some(m.ram.percent())];
         for (past, new) in self.past.iter_mut().zip(news) {
             past.extend(new);
             past.drain(..past.len().saturating_sub(HISTORY));
         }
-        [m.cpu_past, m.gpu_past, m.ram_past, m.net_past] = self.past.each_ref().map(|p| p.iter().copied().collect());
+        [m.cpu_past, m.gpu_past, m.ram_past] = self.past.each_ref().map(|p| p.iter().copied().collect());
         m
     }
 
@@ -218,12 +217,11 @@ fn disk_bytes(text: &str, is_drive: impl Fn(&str) -> bool) -> (f64, f64) {
 /// Bytes received and sent by all network cards since the start.
 fn net_bytes(text: &str, is_card: impl Fn(&str) -> bool) -> (f64, f64) {
     let mut sum = (0.0, 0.0);
-    for (name, rest) in text.lines().filter_map(|l| l.split_once(':')).filter(|(name, _)| is_card(name.trim())) {
+    for (_, rest) in text.lines().filter_map(|l| l.split_once(':')).filter(|(name, _)| is_card(name.trim())) {
         let v: Vec<f64> = rest.split_whitespace().map(|v| v.parse().unwrap_or(0.0)).collect();
         if v.len() > 8 {
             sum = (sum.0 + v[0], sum.1 + v[8]);
         }
-        let _ = name;
     }
     sum
 }

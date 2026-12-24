@@ -1,6 +1,6 @@
 //! Weather from open-meteo.com.
 
-use chrono::{DateTime, Local};
+use chrono::{DateTime, FixedOffset, Local};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::time::Duration;
@@ -25,6 +25,9 @@ pub struct Weather {
     pub wind: f64,
     pub sunrise: i64,
     pub sunset: i64,
+    /// Seconds the clocks at the place are ahead of UTC. Missing in old state files.
+    #[serde(default)]
+    pub utc_offset: Option<i32>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -77,9 +80,17 @@ pub fn heaviness(code: i64) -> f32 {
 }
 
 impl Weather {
-    /// Sunrise and sunset as hours of the local day; 6:30 and 19:00 until the weather is known.
+    /// The hour of the day where the weather is from, which can be far away from this computer.
+    pub fn hour(weather: Option<&Weather>, time: &DateTime<Local>) -> f64 {
+        match weather.and_then(|w| FixedOffset::east_opt(w.utc_offset?)) {
+            Some(there) => crate::times::hour(&time.with_timezone(&there)),
+            None => crate::times::hour(time),
+        }
+    }
+
+    /// Sunrise and sunset as hours of the day at that place; 6:30 and 19:00 until the weather is known.
     pub fn sun(weather: Option<&Weather>) -> (f64, f64) {
-        let hour = |at: i64| DateTime::from_timestamp(at, 0).map(|t| crate::times::hour(&t.with_timezone(&Local)));
+        let hour = |at: i64| DateTime::from_timestamp(at, 0).map(|t| Self::hour(weather, &t.with_timezone(&Local)));
         weather.and_then(|w| Some((hour(w.sunrise)?, hour(w.sunset)?))).filter(|(up, down)| up < down).unwrap_or((6.5, 19.0))
     }
 }
@@ -130,6 +141,7 @@ pub fn fetch(city: &str, known: Option<Place>) -> Result<Weather, String> {
             wind: now["wind_speed_10m"].as_f64()?,
             sunrise: answer["daily"]["sunrise"][0].as_i64()?,
             sunset: answer["daily"]["sunset"][0].as_i64()?,
+            utc_offset: answer["utc_offset_seconds"].as_i64().map(|v| v as i32),
         })
     };
     read(place).ok_or_else(|| "the weather service sent an unknown answer".into())
@@ -139,12 +151,28 @@ pub fn fetch(city: &str, known: Option<Place>) -> Result<Weather, String> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_far_city_has_its_own_day() {
+        let at = |text: &str| DateTime::parse_from_rfc3339(text).unwrap();
+        let (up, down) = (at("2026-12-24T06:47:00+09:00"), at("2026-12-24T16:32:00+09:00"));
+        let tokyo = Weather { sunrise: up.timestamp(), sunset: down.timestamp(), utc_offset: Some(9 * 3600), ..Weather::default() };
+        let (sunrise, sunset) = Weather::sun(Some(&tokyo));
+        assert!((sunrise - 6.783).abs() < 0.01 && (sunset - 16.533).abs() < 0.01, "{sunrise} {sunset}");
+        let noon = at("2026-12-24T12:00:00+09:00").with_timezone(&Local);
+        assert_eq!(Weather::hour(Some(&tokyo), &noon), 12.0);
+        assert_eq!(Weather::sun(None), (6.5, 19.0));
+        // A state file from an older version can still be read.
+        let mut old = serde_json::to_value(&tokyo).unwrap();
+        old.as_object_mut().unwrap().remove("utc_offset");
+        assert_eq!(serde_json::from_value::<Weather>(old).unwrap().utc_offset, None);
+    }
+
     /// Asks the real service: cargo test -- --ignored
     #[test]
     #[ignore = "needs the internet"]
     fn asks_the_service() {
         let w = fetch("Vienna", None).unwrap();
-        assert!((w.place.lat - 48.2).abs() < 0.5 && (-40.0..50.0).contains(&w.temp) && w.sunrise < w.sunset, "{w:?}");
+        assert!((w.place.lat - 48.2).abs() < 0.5 && (-40.0..50.0).contains(&w.temp) && w.sunrise < w.sunset && matches!(w.utc_offset, Some(3600 | 7200)), "{w:?}");
         assert_eq!(fetch("Vienna", Some(w.place.clone())).unwrap().place, w.place);
         assert!(fetch("Qqqqzzzzxx", None).unwrap_err().contains("not found"));
     }

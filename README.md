@@ -4,7 +4,7 @@ Live wallpapers made of coloured text characters, for the [COSMIC](https://syste
 
 ![Five wallpapers in turn](docs/showcase.webp)
 
-[Watch the full video](docs/showcase.mp4)
+[Watch the full video](../../releases/latest)
 
 - **18 animated scenes:** a cyberpunk street, the COSMIC desktop in orbit, a black hole, an Arch Linux ice
   mountain, a Pop!_OS launch day, a quiet lake, and 12 scenes for games.

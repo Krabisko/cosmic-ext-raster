@@ -76,6 +76,12 @@ struct App {
     error: Option<String>,
     /// Counts edits, so only the last one in a quick series is saved and previewed.
     edit: u64,
+    /// The last edit that was written, or could not be.
+    saved: u64,
+    /// config.toml has a mistake at the moment.
+    broken_file: bool,
+    /// The file was changed by something else; the preview must follow.
+    outdated_preview: bool,
     preview: Option<widget::image::Handle>,
     preview_busy: bool,
 }
@@ -125,8 +131,32 @@ impl App {
         })
     }
 
+    /// Take over what was changed in config.toml by hand or by another program.
+    /// Otherwise the next click here would write the old values back.
+    fn reload(&mut self) {
+        if self.edit != self.saved {
+            return; // our own change is not written yet
+        }
+        match Config::load() {
+            Ok(new) => {
+                if std::mem::take(&mut self.broken_file) {
+                    self.error = None;
+                }
+                if new != self.config {
+                    if self.city == self.config.city {
+                        self.city = new.city.clone(); // nobody is typing there
+                    }
+                    self.config = new;
+                    self.outdated_preview = true;
+                }
+            }
+            Err(error) => (self.error, self.broken_file) = (Some(error), true),
+        }
+    }
+
     fn refresh_preview(&mut self) -> Task<Message> {
         self.preview_busy = true;
+        self.outdated_preview = false;
         let edit = self.edit;
         cosmic::task::future(async move { Message::Preview(edit, draw_preview(edit).await) })
     }
@@ -351,6 +381,7 @@ impl Application for App {
             Ok(config) => (config, None),
             Err(error) => (Config::default(), Some(error)),
         };
+        let error_in_file = error.is_some();
         let scenes = scene_list();
         let mut app = App {
             core,
@@ -363,6 +394,9 @@ impl Application for App {
             status: Status::default(),
             error,
             edit: 0,
+            saved: 0,
+            broken_file: error_in_file,
+            outdated_preview: false,
             preview: None,
             preview_busy: false,
         };
@@ -392,6 +426,7 @@ impl Application for App {
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
+        self.reload();
         match message {
             Message::Enable(on) => {
                 self.status.running = on;
@@ -452,6 +487,7 @@ impl Application for App {
             }
             Message::Save(edit) if edit == self.edit => {
                 self.error = self.config.save().err();
+                self.saved = edit;
                 return self.refresh_preview();
             }
             Message::Save(_) => {}
@@ -462,7 +498,8 @@ impl Application for App {
                     self.scene_labels = scenes.iter().map(|(_, label)| label.clone()).collect();
                     self.scenes = scenes;
                 }
-                return cosmic::task::future(async { Message::Status(status().await) });
+                let status = cosmic::task::future(async { Message::Status(status().await) });
+                return if self.outdated_preview { Task::batch([status, self.refresh_preview()]) } else { status };
             }
             Message::Status(status) => self.status = status,
             Message::Preview(edit, result) => {
@@ -549,6 +586,24 @@ mod tests {
         };
         (expected.on.animate, expected.on.show_disk) = (false, true);
         assert_eq!(Config::load().unwrap(), expected);
+
+        // A change made by hand while the app is open survives the next click.
+        let file = ascii_wallpaper_common::config_file();
+        let text = fs::read_to_string(&file).unwrap();
+        fs::write(&file, text.replace("scene = \"275850\"", "scene = \"arch\"")).unwrap();
+        let _ = app.update(Message::Switch("glow", false));
+        let _ = app.update(Message::Save(app.edit));
+        (expected.scene, expected.on.glow) = ("arch".into(), false);
+        assert_eq!(Config::load().unwrap(), expected);
+
+        // A half-written file is reported and left alone, and the message goes away with the mistake.
+        let text = fs::read_to_string(&file).unwrap();
+        fs::write(&file, "scene = ").unwrap();
+        let _ = app.update(Message::Tick);
+        assert!(app.error.is_some() && app.config == expected);
+        fs::write(&file, text).unwrap();
+        let _ = app.update(Message::Tick);
+        assert_eq!((&app.error, &app.config), (&None, &expected));
         fs::remove_dir_all(&dir).unwrap();
     }
 

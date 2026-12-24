@@ -103,7 +103,6 @@ struct Picture {
 }
 
 struct App {
-    connection: Connection,
     handle: QueueHandle<App>,
     registry: RegistryState,
     outputs: OutputState,
@@ -128,6 +127,8 @@ struct App {
     t: f64,
     last: Instant,
     failed: Option<String>,
+    /// Last, so that it is dropped last: the graphics driver still uses it while windows close.
+    connection: Connection,
 }
 
 pub fn run() -> Result<(), String> {
@@ -167,10 +168,10 @@ pub fn run() -> Result<(), String> {
     let (sender, receiver) = channel::channel();
     events
         .handle()
-        .insert_source(receiver, |event, _, app| {
-            if let channel::Event::Msg(news) = event {
-                app.news(news);
-            }
+        .insert_source(receiver, |event, _, app| match event {
+            channel::Event::Msg(news) => app.news(news),
+            // Ending lets systemd start everything afresh, instead of showing old numbers for ever.
+            channel::Event::Closed => app.failed = Some("the thread that collects the data has crashed".into()),
         })
         .map_err(|e| e.to_string())?;
     worker::start(move |news| sender.send(news).is_ok());

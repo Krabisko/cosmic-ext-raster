@@ -4,7 +4,7 @@ use crate::canvas::{mix, scale};
 use crate::metrics::{HISTORY, short};
 use crate::painter::{Data, Size};
 use crate::scene::{COLS, Rgb};
-use crate::times::{Phase, Season, hour};
+use crate::times::{Phase, Season};
 use crate::weather::{Icon, Weather, describe};
 use crate::world::tone;
 use ascii_wallpaper_common::Config;
@@ -371,7 +371,7 @@ impl Pen<'_> {
             Icon::Rain => [140.0, 190.0, 255.0],
             _ => [205.0, 222.0, 245.0],
         };
-        let night = !(facts.sun.0..=facts.sun.1).contains(&hour(now));
+        let night = !(facts.sun.0..=facts.sun.1).contains(&Weather::hour(facts.weather, now));
         for (i, line) in picture(icon, night).iter().enumerate() {
             self.text(x + 3.0 * TW, y + (1.7 + i as f64) * TH, line, rgb, 1.0)?;
         }

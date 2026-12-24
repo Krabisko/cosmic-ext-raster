@@ -1,6 +1,6 @@
 //! Season, time of day and moon.
 
-use chrono::{DateTime, Datelike, Local, NaiveDate, Timelike};
+use chrono::{DateTime, Datelike, NaiveDate, TimeZone, Timelike};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Season {
@@ -48,7 +48,7 @@ impl Phase {
     }
 }
 
-pub fn hour(time: &DateTime<Local>) -> f64 {
+pub fn hour<Z: TimeZone>(time: &DateTime<Z>) -> f64 {
     time.hour() as f64 + time.minute() as f64 / 60.0
 }
 

@@ -81,7 +81,7 @@ pub fn run(out: &str, args: &[String]) -> Result<(), String> {
     if let Some(code) = code {
         let hour = |h: f64| now.with_time(chrono::NaiveTime::MIN).single().map_or(0, |t| t.timestamp()) + (h * 3600.0) as i64;
         let place = Place { query: config.city.clone(), name: "Sampleville".into(), lat: 50.0, lon: 0.0 };
-        data.weather = Some(Weather { place, at: now.timestamp(), code, temp, feels: temp - 2.0, wind, sunrise: hour(7.5), sunset: hour(17.0) });
+        data.weather = Some(Weather { place, at: now.timestamp(), code, temp, feels: temp - 2.0, wind, sunrise: hour(7.5), sunset: hour(17.0), utc_offset: Some(now.offset().local_minus_utc()) });
     }
     let mut reader = Reader::default();
     data.metrics = Some(if sample {
@@ -128,7 +128,7 @@ pub fn run(out: &str, args: &[String]) -> Result<(), String> {
 }
 
 /// A computer that is always a little busy.
-fn made_up(t: f64) -> Metrics {
+pub fn made_up(t: f64) -> Metrics {
     let wave = |t: f64, seed: f64| (0.5 + 0.28 * (t * 0.9 + seed).sin() + 0.2 * (t * 2.3 + seed * 1.7).sin()).clamp(0.02, 1.0);
     let past = |seed: f64, size: f64| (0..HISTORY).map(|i| wave(t - (HISTORY - 1 - i) as f64 * 0.5, seed) * size).collect::<Vec<_>>();
     let (cpu_past, gpu_past, ram_past) = (past(0.0, 70.0), past(2.0, 90.0), past(4.0, 20.0).iter().map(|v| 30.0 + v).collect::<Vec<_>>());
@@ -155,7 +155,6 @@ fn made_up(t: f64) -> Metrics {
         net_down: 11e6 * wave(t, 6.0).powi(2),
         net_up: 1.4e6 * wave(t, 9.0),
         uptime: 191_520.0 + t,
-        net_past: vec![],
         cpu_past,
         gpu_past,
         ram_past,

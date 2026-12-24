@@ -27,7 +27,9 @@ fi
 cargo build --release
 install -Dm755 -t "$bin" "target/release/$name" "target/release/$name-settings"
 install -Dm644 -t "$data/$name/bundled" scenes/*.txt
-install -Dm644 -t "$data/applications" "settings/data/$id.desktop"
+mkdir -p "$data/applications"
+# With the full path: not every desktop looks for programs in ~/.local/bin.
+sed "s|^Exec=.*|Exec=\"$bin/$name-settings\"|" "settings/data/$id.desktop" > "$data/applications/$id.desktop"
 install -Dm644 -t "$data/icons/hicolor/scalable/apps" "settings/data/$id.svg"
 mkdir -p "$data/$name/scenes" "$units"
 # --remove-destination: replaces a link instead of writing through it.

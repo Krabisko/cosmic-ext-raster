@@ -6,7 +6,7 @@ use crate::metrics::Metrics;
 use crate::overlay::{Facts, Overlay};
 use crate::scene::{COLS, Rgb, SceneFile, hex, parse};
 use crate::steam::Game;
-use crate::times::{Phase, Season, hour};
+use crate::times::{Phase, Season};
 use crate::weather::Weather;
 use crate::world::{Conditions, World};
 use ascii_wallpaper_common::{Config, find_scene};
@@ -123,7 +123,7 @@ impl Painter {
         self.find_scene(config, data);
         let weather = data.weather.as_ref().filter(|w| !config.city.is_empty() || w.place.query.is_empty());
         let sun = Weather::sun(weather);
-        let clock = hour(&now);
+        let clock = Weather::hour(weather, &now);
         let phase = if on.day_night { Phase::of(clock, sun) } else { Phase::Day };
         let season = data.season.unwrap_or_else(|| Season::of(now.month(), weather.map_or(1.0, |w| w.place.lat)));
         let outside = weather.filter(|_| on.weather_effects);
@@ -157,6 +157,38 @@ impl Painter {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every switch must change the picture. The two for motion only change the frame rate.
+    #[test]
+    fn every_switch_does_something() {
+        use ascii_wallpaper_common::Switches;
+        use chrono::TimeZone;
+        let Ok(gpu) = Gpu::new(crate::gpu::instance(), None) else {
+            eprintln!("no graphics card here: not tested");
+            return;
+        };
+        let now = Local.with_ymd_and_hms(2026, 10, 12, 20, 12, 30).unwrap();
+        let at = |h: i64| now.timestamp() + (h - 20) * 3600;
+        let offset = Some(now.offset().local_minus_utc());
+        let place = crate::weather::Place { query: "x".into(), ..Default::default() };
+        let weather = Weather { place, at: now.timestamp(), code: 63, temp: 8.0, wind: 14.0, sunrise: at(7), sunset: at(18), utc_offset: offset, ..Weather::default() };
+        let game = Game { appid: String::new(), name: "Game".into(), running: true };
+        let data = Data { game: Some(game), metrics: Some(crate::preview::made_up(22.0)), weather: Some(weather), profile: Some("balanced".into()), season: Some(Season::Autumn), ..Data::default() };
+        let scene = concat!(env!("CARGO_MANIFEST_DIR"), "/../scenes/default.txt");
+        let usual = Config { city: "x".into(), game_sync: false, scene: scene.into(), font: "monospace".into(), ..Config::default() };
+        let mut painter = Painter::new(Size::new(1920, 1080, 1080));
+        let mut look = |config: &Config| {
+            painter.draw(&gpu, config, &data, now, 22.0, true).unwrap();
+            gpu.read(painter.sheet.as_ref().unwrap()).unwrap()
+        };
+        let first = look(&usual);
+        for key in Switches::KEYS.iter().filter(|k| !k.starts_with("animate")) {
+            let mut config = usual.clone();
+            config.on.set(key, !config.on.get(key));
+            assert!(look(&config) != first, "{key} changes nothing");
+        }
+        assert!(look(&usual) == first, "the picture comes back");
+    }
 
     /// What the running wallpaper must notice by itself: another scene, an edited file, a switch.
     #[test]

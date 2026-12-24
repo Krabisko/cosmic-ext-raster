@@ -232,7 +232,8 @@ impl World {
                 layer.r0 += shift;
                 layer.cells.iter_mut().for_each(|a| a.r += shift);
                 // The screen is a little higher than a scene: go on upwards with what touches the top.
-                if matches!(layer.kind, Kind::Static | Kind::Shimmer | Kind::Swirl | Kind::Pulse | Kind::Flicker) {
+                // Not on upright monitors, where that would draw long streaks.
+                if shift <= 4 && matches!(layer.kind, Kind::Static | Kind::Shimmer | Kind::Swirl | Kind::Pulse | Kind::Flicker) {
                     let edge: Vec<Cell> = layer.cells.iter().filter(|a| a.r == shift).cloned().collect();
                     for up in 1..=shift {
                         layer.cells.extend(edge.iter().map(|a| Cell { r: shift - up, ..a.clone() }));

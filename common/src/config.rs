@@ -165,7 +165,12 @@ impl Config {
     }
 
     pub fn save(&self) -> Result<(), String> {
-        let path = config_file();
+        self.save_to(&config_file())
+    }
+
+    pub fn save_to(&self, path: &Path) -> Result<(), String> {
+        // A link, for example into a dotfiles folder, must stay a link: write to the file behind it.
+        let path = fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
         let old = match fs::read_to_string(&path) {
             Ok(text) => text,
             Err(e) if e.kind() == io::ErrorKind::NotFound => String::new(),
@@ -201,6 +206,20 @@ mod tests {
         let out = config.apply(text).unwrap();
         assert!(out.contains("# my city\ncity = \"Košice\" # note\nmine = \"Hack\"\n"), "{out}");
         assert_eq!(Config::parse(&out).unwrap(), config);
+    }
+
+    #[test]
+    fn a_linked_file_stays_a_link() {
+        let dir = std::env::temp_dir().join(format!("ascii-wallpaper-config-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let (real, link) = (dir.join("dotfile.toml"), dir.join("config.toml"));
+        fs::write(&real, "# mine\n").unwrap();
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        let config = Config { city: "Brno".into(), ..Config::default() };
+        config.save_to(&link).unwrap();
+        assert!(link.is_symlink() && fs::read_to_string(&real).unwrap().contains("# mine\n"));
+        assert_eq!(Config::load_from(&real).unwrap(), config);
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

@@ -1,6 +1,5 @@
 //! Which Steam game runs now, or ran last.
 
-use ascii_wallpaper_common::home;
 use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, fs, path::Path, path::PathBuf};
 
@@ -22,9 +21,13 @@ pub struct Game {
     pub running: bool,
 }
 
-/// Where Steam may be installed.
-pub fn steam_folders() -> [PathBuf; 2] {
-    [home().join(".local/share/Steam"), home().join(".var/app/com.valvesoftware.Steam/.local/share/Steam")]
+/// Where Steam is installed. Distributions differ; `~/.steam/steam` is a link Steam makes to the real place.
+pub fn steam_folders(home: &Path) -> Vec<PathBuf> {
+    let places = [".local/share/Steam", ".steam/steam", ".steam/debian-installation", ".var/app/com.valvesoftware.Steam/.local/share/Steam"];
+    let mut found: Vec<PathBuf> = places.iter().filter_map(|p| fs::canonicalize(home.join(p)).ok()).collect();
+    found.sort();
+    found.dedup();
+    found
 }
 
 /// The quoted `"key" "value"` pairs of a Steam file.
@@ -127,6 +130,17 @@ mod tests {
         assert_eq!(games, Games::from([("10".into(), ("One".into(), 5)), ("20".into(), ("Two: \u{e9}".into(), 9))]));
         assert!(installed(Path::new("/gone")).is_empty());
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn finds_steam_once_wherever_it_is() {
+        let home = folder("home");
+        assert!(steam_folders(&home).is_empty());
+        let real = home.join(".steam/debian-installation");
+        fs::create_dir_all(&real).unwrap();
+        std::os::unix::fs::symlink(&real, home.join(".steam/steam")).unwrap();
+        assert_eq!(steam_folders(&home), [fs::canonicalize(&real).unwrap()]);
+        fs::remove_dir_all(home).unwrap();
     }
 
     #[test]

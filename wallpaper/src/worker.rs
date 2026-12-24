@@ -4,7 +4,7 @@ use crate::metrics::{Metrics, Reader};
 use crate::painter::Data;
 use crate::steam::{self, Seen};
 use crate::weather::{self, Weather};
-use ascii_wallpaper_common::{Config, state_file};
+use ascii_wallpaper_common::{Config, home, state_file};
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex, mpsc};
 use std::{fs, path::Path, thread, time::Duration, time::Instant};
@@ -29,6 +29,17 @@ impl State {
         fs::read(state_file()).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or_default()
     }
 
+    /// Whether the file should be written again. While a game runs only its time changes; once a minute is enough.
+    fn differs(&self, written: &State) -> bool {
+        let mut new = self.clone();
+        if let (Some(seen), Some(old)) = (&mut new.seen, &written.seen)
+            && (0..60).contains(&(seen.at - old.at))
+        {
+            seen.at = old.at;
+        }
+        new != *written
+    }
+
     fn save(&self) {
         let file = state_file();
         let tmp = file.with_extension("tmp");
@@ -43,7 +54,7 @@ impl State {
 pub type Profile = Arc<Mutex<Option<String>>>;
 
 /// Start all threads. `send` returns false when nobody listens any more.
-pub fn start(send: impl Fn(News) -> bool + Clone + Send + 'static) {
+pub fn start(send: impl Fn(News) -> bool + Send + 'static) {
     let profile = Profile::default();
     let (wake, woken) = mpsc::channel();
     {
@@ -62,6 +73,7 @@ pub fn start(send: impl Fn(News) -> bool + Clone + Send + 'static) {
     thread::spawn(move || {
         let proc = Path::new("/proc");
         let mut state = State::load();
+        let mut written = state.clone();
         let (mut games, mut games_at) = (steam::Games::new(), None::<Instant>);
         let (mut next_weather, mut asking) = (Instant::now(), false);
         let mut background = steam::programs("cosmic-bg", proc);
@@ -81,10 +93,9 @@ pub fn start(send: impl Fn(News) -> bool + Clone + Send + 'static) {
                 }
             }
             if games_at.is_none_or(|at| at.elapsed() > Duration::from_secs(60)) {
-                games = steam::steam_folders().iter().flat_map(|dir| steam::installed(dir)).collect();
+                games = steam::steam_folders(&home()).iter().flat_map(|dir| steam::installed(dir)).collect();
                 games_at = Some(Instant::now());
             }
-            let before = state.clone();
             let (game, seen) = steam::current(&games, &steam::running(proc), state.seen.take(), chrono::Utc::now().timestamp());
             state.seen = seen;
 
@@ -113,8 +124,9 @@ pub fn start(send: impl Fn(News) -> bool + Clone + Send + 'static) {
                     *answers.lock().unwrap() = Some((city, answer));
                 });
             }
-            if state != before {
+            if state.differs(&written) {
                 state.save();
+                written = state.clone();
             }
 
             let metrics: Option<Metrics> = config.on.show_system.then(|| reader.read(&config.on));
@@ -146,5 +158,19 @@ fn follow_power_profile(profile: &Profile, changed: impl Fn()) {
             }
         }
         return;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_running_game_is_written_once_a_minute() {
+        let state = |appid: &str, at| State { seen: Some(Seen { appid: appid.into(), name: String::new(), at }), ..State::default() };
+        let written = state("1", 1000);
+        assert!(!state("1", 1000).differs(&written) && !state("1", 1059).differs(&written));
+        assert!(state("1", 1060).differs(&written) && state("2", 1005).differs(&written));
+        assert!(State { weather_error: Some("x".into()), ..state("1", 1005) }.differs(&written) && written.differs(&State::default()));
     }
 }
