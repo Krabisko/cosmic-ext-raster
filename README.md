@@ -6,7 +6,7 @@ Live wallpapers made of coloured text characters, for the [COSMIC](https://syste
 
 [Watch the full video](../../releases/latest)
 
-- **18 animated scenes:** a cyberpunk street, the COSMIC desktop in orbit, a black hole, an Arch Linux ice
+- **19 animated scenes:** the Milky Way turning, a cyberpunk street, the COSMIC desktop in orbit, a black hole, an Arch Linux ice
   mountain, a Pop!_OS launch day, a quiet lake, and 12 scenes for games.
 - **Two styles:** ASCII characters or pixel art, for every scene.
 - **Follows your games, if you like:** shows the scene of the last Steam game you played.

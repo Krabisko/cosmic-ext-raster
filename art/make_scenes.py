@@ -1442,7 +1442,7 @@ def default():
 SCENES = {f.__name__: f for f in (
     default, alien_planet, snowy_peaks, farm, deep_sea, red_colony, pastel_ranch, inferno,
     future_city, night_shift, endless_run, voxel_world, old_kingdom,
-    themes.cyberpunk, themes.cosmic, themes.cosmos, themes.arch, themes.pop)}
+    themes.cyberpunk, themes.cosmic, themes.cosmos, themes.arch, themes.pop, themes.milkyway)}
 
 
 def draw(name):

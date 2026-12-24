@@ -2,7 +2,7 @@
 
 use super::World;
 use crate::canvas::{BODY, Canvas, Ink, PLAIN, add, mix, scale};
-use crate::scene::{Cell, Kind, Layer, scene_rows};
+use crate::scene::{Cell, Kind, Layer, Rgb, scene_rows};
 use crate::weather::Icon;
 use std::f64::consts::TAU;
 
@@ -134,6 +134,7 @@ impl World {
                     draw(x, x, x.r, x.c, light.max(0.12) as f32);
                 }
             }
+            Kind::Spin => self.spin(canvas, a, t),
             Kind::Shimmer => {
                 let (speed, amp) = (num("speed", 1.0), num("amp", 0.0));
                 for x in &a.cells {
@@ -166,6 +167,73 @@ impl World {
                 a.cells.iter().take(shown).for_each(|x| draw(x, x, x.r, x.c, 1.0));
             }
             Kind::Static | Kind::Sky => a.cells.iter().for_each(|x| draw(x, x, x.r, x.c, 1.0)),
+        }
+    }
+
+    /// A shining disc that turns in perspective, for example a galaxy. The art shows it as it looks at the start,
+    /// around the middle of the art; it adds its light to what is behind it. With `fill=0` every cell is a star.
+    fn spin(&self, canvas: &mut Canvas, a: &Layer, t: f64) {
+        let num = |key: &str, usual: f64| a.get(key).map_or(usual, f64::from);
+        let (squash, (ts, tc)) = (num("squash", 1.0).clamp(0.02, 50.0), num("tilt", 0.0).to_radians().sin_cos());
+        let period = num("period", 300.0);
+        let (s, c) = (TAU * t / if period.abs() < 0.1 { 0.1 } else { period } + num("phase", 0.0)).sin_cos();
+        // Places are counted in half cells, which are square. Undo tilt and perspective, turn, and put both back.
+        let flat = |x: f64, y: f64| (x * tc + y * ts, (y * tc - x * ts) / squash);
+        let seen = |x: f64, y: f64| (x * tc - y * squash * ts, x * ts + y * squash * tc);
+        let turned = |x: f64, y: f64, s: f64| {
+            let (x, y) = flat(x, y);
+            seen(x * c - y * s, x * s + y * c)
+        };
+        let (mx, my) = (a.w as f64 / 2.0, a.h as f64); // middle of the art
+        let above = (self.rows - scene_rows(canvas.cols) as i32) as f64;
+        let cx = a.get("cx").map_or(a.c0 as f64 + mx, f64::from);
+        let cy = 2.0 * a.get("cy").map_or(a.r0 as f64 + a.h as f64 / 2.0, |v| v as f64 + above);
+        let glow = a.or("glow", 0.0);
+        if a.picture.is_empty() {
+            for x in &a.cells {
+                let half = if x.on[0] { 0.0 } else { 1.0 };
+                let (px, py) = turned((x.c - a.c0) as f64 + 0.5 - mx, ((x.r - a.r0) * 2) as f64 + half + 0.5 - my, s);
+                let (px, py) = ((cx + px).floor() as i32, (cy + py).floor() as i32);
+                let twinkle = 0.8 + 0.2 * (t * 1.7 + x.c as f64 * 2.3 + x.r as f64).sin();
+                let rgb = scale(x.rgb[usize::from(!x.on[0])], twinkle as f32);
+                canvas.put(py.div_euclid(2), px, if py.rem_euclid(2) == 0 { b'\'' } else { b'.' }, rgb, Ink { glow, ..PLAIN });
+            }
+            return;
+        }
+        // The way back is the same for every step, so it only has to be worked out once.
+        let ((ax, ay), (bx, by)) = (turned(1.0, 0.0, -s), turned(0.0, 1.0, -s));
+        let light = |x: i32, y: i32| -> Rgb {
+            let inside = x >= 0 && y >= 0 && x < a.w && y < a.h * 2;
+            if inside { a.picture[(y * a.w + x) as usize] } else { [0.0; 3] }
+        };
+        let body = if canvas.pixels { 0.95 } else { BODY };
+        let cols = canvas.cols;
+        for (i, cell) in canvas.cells.iter_mut().enumerate() {
+            let (dx, dy) = ((i % cols) as f64 + 0.5 - cx, (i / cols * 2) as f64 + 0.5 - cy);
+            let mut both = [[0.0f32; 3]; 2];
+            for (half, out) in both.iter_mut().enumerate() {
+                let dy = dy + half as f64;
+                let (x, y) = (mx + dx * ax + dy * bx - 0.5, my + dx * ay + dy * by - 0.5);
+                if x <= -1.0 || y <= -1.0 || x >= a.w as f64 || y >= (a.h * 2) as f64 {
+                    continue;
+                }
+                let (x0, y0) = (x.floor(), y.floor());
+                let (fx, fy, x0, y0) = ((x - x0) as f32, (y - y0) as f32, x0 as i32, y0 as i32);
+                *out = mix(mix(light(x0, y0), light(x0 + 1, y0), fx), mix(light(x0, y0 + 1), light(x0 + 1, y0 + 1), fx), fy);
+            }
+            let rgb = mix(both[0], both[1], 0.5);
+            let bright = rgb[0] * 0.3 + rgb[1] * 0.55 + rgb[2] * 0.15;
+            if bright < 1.0 {
+                continue;
+            }
+            cell.top = add(cell.top, scale(both[0], body)).map(|v| v.min(255.0));
+            cell.low = add(cell.low, scale(both[1], body)).map(|v| v.min(255.0));
+            cell.light = add(cell.light, scale(rgb, glow));
+            if !canvas.pixels && bright > 9.0 {
+                let ramp = b".',:;~+=icvzxunXaeoZOQ0#%&8@";
+                cell.ch = ramp[((bright / 255.0).powf(0.7) * (ramp.len() - 1) as f32) as usize] as f32;
+                cell.fg = add(scale(rgb, 1.08), cell.low).map(|v| v.min(255.0));
+            }
         }
     }
 

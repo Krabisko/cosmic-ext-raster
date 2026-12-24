@@ -27,6 +27,7 @@ pub enum Kind {
     Flow,
     Fall,
     Swirl,
+    Spin,
     Shimmer,
     Pulse,
     Flicker,
@@ -34,7 +35,7 @@ pub enum Kind {
     Type,
 }
 
-const KINDS: [(&str, Kind); 15] = [
+const KINDS: [(&str, Kind); 16] = [
     ("static", Kind::Static),
     ("sway", Kind::Sway),
     ("bob", Kind::Bob),
@@ -45,6 +46,7 @@ const KINDS: [(&str, Kind); 15] = [
     ("flow", Kind::Flow),
     ("fall", Kind::Fall),
     ("swirl", Kind::Swirl),
+    ("spin", Kind::Spin),
     ("shimmer", Kind::Shimmer),
     ("pulse", Kind::Pulse),
     ("flicker", Kind::Flicker),
@@ -54,9 +56,9 @@ const KINDS: [(&str, Kind); 15] = [
 /// Widths a scene may have.
 const WIDTHS: std::ops::RangeInclusive<usize> = 160..=960;
 /// Layer options that are numbers.
-const NUMBERS: [&str; 28] = [
+const NUMBERS: [&str; 29] = [
     "r", "c", "amp", "speed", "period", "fill", "glow", "mirror", "phase", "gap", "wiggle", "x", "span", "bob", "off", "wave", "n", "i",
-    "fps", "cx", "cy", "squash", "arms", "twist", "rx", "ry", "hold", "line",
+    "fps", "cx", "cy", "squash", "arms", "twist", "rx", "ry", "hold", "line", "tilt",
 ];
 /// Layer options that are words, with what they may say.
 const WORDS: [(&str, &[&str]); 3] = [("foliage", &["leaf", "pine"]), ("when", &["dark", "day", "twilight", "night"]), ("cover", &["off"])];
@@ -101,11 +103,13 @@ pub struct Layer {
     pub words: HashMap<String, String>,
     /// Not drawn on water (flowers).
     pub dry: bool,
+    /// For `spin`: the art as a picture, two colours per cell, black where there is none.
+    pub picture: Vec<Rgb>,
 }
 
 impl Layer {
     pub fn sky() -> Self {
-        Self { kind: Kind::Sky, cells: vec![], r0: 0, c0: 0, w: 0, h: 0, numbers: HashMap::new(), words: HashMap::new(), dry: false }
+        Self { kind: Kind::Sky, cells: vec![], r0: 0, c0: 0, w: 0, h: 0, numbers: HashMap::new(), words: HashMap::new(), dry: false, picture: vec![] }
     }
 
     pub fn get(&self, key: &str) -> Option<f32> {
@@ -244,7 +248,7 @@ pub fn parse(text: &str) -> SceneFile {
                 });
             }
         }
-        layers.push(Layer { kind, cells, r0, c0, w, h, numbers, words, dry: false });
+        layers.push(Layer { kind, cells, r0, c0, w, h, numbers, words, dry: false, picture: vec![] });
     }
     if !layers.iter().any(|l| l.kind == Kind::Sky) {
         layers.insert(0, Layer::sky());

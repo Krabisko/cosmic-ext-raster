@@ -105,6 +105,7 @@ the first row, and so on. That doubles the resolution of the picture.
 | `flow` | The pattern runs sideways inside the shape: water, screens | `speed` 3 |
 | `fall` | The pattern runs down inside the shape: waterfalls, lava, code | `speed` 14 |
 | `swirl` | Light turns around a point: galaxies, portals, sun rays | `cx`, `cy` (middle), `squash` 1, `arms` 3, `twist` 3, `speed` 1 |
+| `spin` | A shining disc that turns in perspective: galaxies. The art is the disc as it looks at the start, around the middle of the art. It adds its light to what is behind; black is clear. With `fill=0` each cell is a single star | `cx`, `cy` (where the middle is shown), `period` 300 seconds per turn (negative = the other way), `squash` 1 (height by width), `tilt` 0 degrees |
 | `shimmer` | Waves of light: northern lights, crystals, neon | `speed` 1, `amp` 0, `fill` 0.4 |
 | `pulse` | Slowly brighter and darker | `period` 4, `amp` 0.5 |
 | `flicker` | Uneasy light: fire, old lamps | |

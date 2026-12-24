@@ -161,6 +161,15 @@ impl World {
                     // painted letters are several cells high: write them line by line
                     layer.cells.sort_by_key(|a| ((a.r - layer.r0) / (line as i32).max(1), a.c));
                 }
+                if layer.kind == Kind::Spin && layer.get("fill") != Some(0.0) {
+                    layer.picture = vec![[0.0; 3]; (layer.w * layer.h * 2) as usize];
+                    for a in &layer.cells {
+                        for half in (0..2).filter(|h| a.on[*h]) {
+                            let row = (a.r - layer.r0) * 2 + half as i32;
+                            layer.picture[(row * layer.w + a.c - layer.c0) as usize] = a.rgb[half];
+                        }
+                    }
+                }
                 world.foliage |= layer.is("foliage", "leaf");
                 world.dress(&mut layer, ground, share, i as u64);
             }
@@ -361,7 +370,7 @@ mod tests {
     #[test]
     fn absurd_numbers_do_not_crash() {
         let kinds = ["sway amp=1e30", "bob amp=1e30 period=0", "orbit rx=-1e30 period=0", "fly speed=-1e20 span=1e20", "drop speed=1e30 gap=-1e30", "scroll speed=-1e20",
-            "flow speed=-1e20", "fall speed=1e30", "swirl squash=0 arms=1e9 speed=1e20", "shimmer amp=1e30", "pulse period=0", "blink period=0 off=-5", "type speed=-5 hold=-9",
+            "flow speed=-1e20", "fall speed=1e30", "swirl squash=0 arms=1e9 speed=1e20", "spin squash=0 period=0", "spin cx=1e30 cy=-1e30 squash=1e30 tilt=1e30", "spin fill=0 period=1e-30 squash=0", "shimmer amp=1e30", "pulse period=0", "blink period=0 off=-5", "type speed=-5 hold=-9",
             "static n=0 i=-1 fps=1e30", "static r=1e12 c=-1e12", "static r=-1e12 c=1e12"];
         for words in kinds {
             let text = format!("stars: 2000000000\nplants: -1e20\nparticles: smoke@1e30,-1e30 smoke rain snow\n--- layer {words}\nab\ncd\n");
@@ -387,7 +396,7 @@ mod tests {
     #[test]
     fn every_kind_moves_its_layer() {
         for words in [
-            "bob amp=3", "orbit rx=9 ry=5 period=5", "fly speed=9", "drop speed=9", "drop speed=-9", "scroll", "swirl speed=4", "shimmer",
+            "bob amp=3", "orbit rx=9 ry=5 period=5", "fly speed=9", "drop speed=9", "drop speed=-9", "scroll", "swirl speed=4", "spin period=5", "spin period=5 fill=0", "shimmer",
             "pulse period=3", "flicker", "blink period=2 off=1", "type speed=5 hold=2",
         ] {
             for cols in [320, 480, 640] {
