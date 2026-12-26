@@ -12,6 +12,8 @@ struct Shape {
     glow: f32,     // 0 or 1
     vignette: f32,
     fine: f32,     // how much finer than 320 columns: light must reach as far
+    accent: vec4f, // colours of the desktop; a = 0: leave the scene as it is
+    base: vec4f,
 }
 
 @group(0) @binding(0) var<uniform> shape: Shape;
@@ -102,6 +104,11 @@ fn picture(@builtin(position) at: vec4f) -> @location(0) vec4f {
     let lr = i32(low.y);
     let l = mix(mix(light_at(lr, lc), light_at(lr, lc + 1), part.x), mix(light_at(lr + 1, lc), light_at(lr + 1, lc + 1), part.x), part.y);
     v += l * (1 - v / 255);
+
+    // Dark parts take the desktop's background, middle ones its accent; the brightest stay white.
+    let bright = clamp(dot(v, vec3f(0.3, 0.5, 0.2)) / 255, 0.0, 1.0);
+    let graded = mix(mix(shape.base.rgb, shape.accent.rgb, min(bright * 2, 1.0)), vec3f(255), max(bright * 2 - 1, 0.0));
+    v = mix(v, graded, 0.6 * shape.accent.a);
 
     let dx = 2 * f32(c) / f32(shape.cols) - 1;
     let dy = 2 * f32(y) / f32(shape.height) - 1;

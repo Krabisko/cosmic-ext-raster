@@ -3,7 +3,7 @@
 
 use crate::canvas::{Canvas, Glyph};
 use crate::overlay::{Overlay, atlas};
-use crate::painter::Grid;
+use crate::painter::{Desktop, Grid};
 use bytemuck::{Pod, Zeroable};
 use std::sync::atomic::{AtomicU64, Ordering};
 use wgpu::*;
@@ -35,6 +35,8 @@ struct Shape {
     vignette: f32,
     fine: f32,
     pad: [u32; 3],
+    accent: [f32; 4],
+    base: [f32; 4],
 }
 
 /// Buffers and textures for one picture size.
@@ -145,7 +147,7 @@ impl Gpu {
     }
 
     /// Draw the characters into the sheet's picture.
-    pub fn draw(&self, sheet: &Sheet, canvas: &Canvas, glow: bool, vignette: bool) {
+    pub fn draw(&self, sheet: &Sheet, canvas: &Canvas, glow: bool, vignette: bool, colors: Option<Desktop>) {
         let size = sheet.size;
         let shape = Shape {
             rows: size.rows as u32,
@@ -158,6 +160,8 @@ impl Gpu {
             vignette: f32::from(vignette),
             fine: canvas.fine() as f32,
             pad: [0; 3],
+            accent: colors.map_or([0.0; 4], |c| [c.accent[0], c.accent[1], c.accent[2], 1.0]),
+            base: colors.map_or([0.0; 4], |c| [c.base[0], c.base[1], c.base[2], 1.0]),
         };
         self.queue.write_buffer(&sheet.shape, 0, bytemuck::bytes_of(&shape));
         self.queue.write_buffer(&sheet.cells, 0, bytemuck::cast_slice(&canvas.cells));

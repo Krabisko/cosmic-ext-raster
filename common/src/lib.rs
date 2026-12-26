@@ -29,6 +29,11 @@ pub fn state_file() -> PathBuf {
     xdg("XDG_STATE_HOME", ".local/state").join(NAME).join("state.json")
 }
 
+/// A part of the dark COSMIC theme in use, for example "accent".
+pub fn cosmic_theme(part: &str) -> PathBuf {
+    xdg("XDG_CONFIG_HOME", ".config").join("cosmic/com.system76.CosmicTheme.Dark/v2").join(part)
+}
+
 /// Where people put their own scenes.
 pub fn personal_scenes() -> PathBuf {
     xdg("XDG_DATA_HOME", ".local/share").join(NAME).join("scenes")

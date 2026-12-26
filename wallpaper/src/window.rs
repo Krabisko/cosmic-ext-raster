@@ -1,9 +1,11 @@
-//! The wallpaper on the desktop: one window per monitor on the background layer.
+//! The wallpaper on the desktop: one window per monitor on the background layer, and a second one
+//! below it for the lock screen. COSMIC hides the upper one while the screen is locked.
 
 use crate::gpu::{Gpu, instance};
-use crate::painter::{Data, Painter, Size};
+use crate::painter::{Data, Painter, Size, for_lock_screen};
 use crate::worker::{self, News};
 use ascii_wallpaper_common::Config;
+use cosmic_protocols::session_lock_layer::v1::client::cosmic_session_lock_layer_manager_v1::CosmicSessionLockLayerManagerV1;
 use calloop::{EventLoop, channel};
 use calloop_wayland_source::WaylandSource;
 use raw_window_handle::{RawDisplayHandle, RawWindowHandle, WaylandDisplayHandle, WaylandWindowHandle};
@@ -15,7 +17,7 @@ use smithay_client_toolkit::{
     registry_handlers,
     shell::{
         WaylandSurface,
-        wlr_layer::{Anchor, KeyboardInteractivity, Layer, LayerShell, LayerShellHandler, LayerSurface, LayerSurfaceConfigure},
+        wlr_layer::{Anchor, KeyboardInteractivity, Layer, LayerShell, LayerShellHandler, LayerSurface, LayerSurfaceConfigure, SurfaceKind},
     },
 };
 use std::collections::{HashMap, HashSet};
@@ -42,6 +44,8 @@ struct Window {
     scaling: Option<WpFractionalScaleV1>,
     layer: LayerSurface,
     output: WlOutput,
+    /// For the lock screen.
+    lock: bool,
     logical: (u32, u32),
     scale: f64,
     /// Real pixels of the monitor, if known: more exact than `scale`, which COSMIC rounds up to 1.
@@ -107,6 +111,8 @@ struct App {
     layers: LayerShell,
     viewporter: Option<WpViewporter>,
     scaler: Option<WpFractionalScaleManagerV1>,
+    /// Only on COSMIC, since version 1.12 or a little earlier.
+    lock_layers: Option<CosmicSessionLockLayerManagerV1>,
     windows: Vec<Window>,
     /// Old windows, kept until the new ones show something, so nothing flashes.
     retired: Vec<Window>,
@@ -116,7 +122,8 @@ struct App {
     gpu: Option<Gpu>,
     /// One per colour format; monitors may differ.
     show: HashMap<wgpu::TextureFormat, wgpu::RenderPipeline>,
-    pictures: HashMap<Size, Picture>,
+    /// By size, and whether it is for the lock screen.
+    pictures: HashMap<(Size, bool), Picture>,
     config: Config,
     data: Arc<Data>,
     /// Time of the animation; stops while motion is paused.
@@ -139,6 +146,7 @@ pub fn run() -> Result<(), String> {
         layers,
         viewporter: globals.bind(&handle, 1..=1, ()).ok(),
         scaler: globals.bind(&handle, 1..=1, ()).ok(),
+        lock_layers: globals.bind(&handle, 1..=1, ()).ok(),
         windows: vec![],
         retired: vec![],
         retired_at: Instant::now(),
@@ -205,7 +213,12 @@ impl App {
 
     fn news(&mut self, news: News) {
         match news {
-            News::Data(config, data) => (self.config, self.data) = (*config, data),
+            News::Data(config, data) => {
+                if config.on.lock_screen != self.config.on.lock_screen {
+                    self.rebuild_at = Some(Instant::now());
+                }
+                (self.config, self.data) = (*config, data);
+            }
             News::Covered => self.rebuild_at = Some(Instant::now() + LET_OTHERS_START),
         }
     }
@@ -216,11 +229,14 @@ impl App {
         self.retired.append(&mut self.windows);
         self.retired_at = Instant::now();
         for output in self.outputs.outputs().collect::<Vec<_>>() {
-            self.add_window(output);
+            if self.config.on.lock_screen && self.lock_layers.is_some() {
+                self.add_window(output.clone(), true);
+            }
+            self.add_window(output, false);
         }
     }
 
-    fn add_window(&mut self, output: WlOutput) {
+    fn add_window(&mut self, output: WlOutput, lock: bool) {
         let surface = self.compositor.create_surface(&self.handle);
         let viewport = self.viewporter.as_ref().map(|v| v.get_viewport(&surface, &self.handle, ()));
         let scaling = self.scaler.as_ref().map(|s| s.get_fractional_scale(&surface, &self.handle, surface.clone()));
@@ -232,6 +248,9 @@ impl App {
         layer.set_anchor(Anchor::all());
         layer.set_exclusive_zone(-1);
         layer.set_keyboard_interactivity(KeyboardInteractivity::None);
+        if let (true, Some(manager), SurfaceKind::Wlr(surface)) = (lock, &self.lock_layers, layer.kind()) {
+            manager.set_show_on_lock(surface);
+        }
         layer.commit();
         let scale = self.outputs.info(&output).map_or(1.0, |i| i.scale_factor.max(1) as f64);
         self.windows.push(Window {
@@ -240,6 +259,7 @@ impl App {
             scaling,
             layer,
             output,
+            lock,
             logical: (0, 0),
             scale,
             real: None,
@@ -280,19 +300,20 @@ impl App {
         let free: Vec<usize> = (0..self.windows.len()).filter(|i| self.windows[*i].free()).collect();
         for &i in &free {
             self.prepare(i)?;
-            sizes.insert(self.windows[i].size());
+            sizes.insert((self.windows[i].size(), self.windows[i].lock));
         }
         let Some(gpu) = &self.gpu else { return Ok(()) };
-        for size in &sizes {
-            let picture = self.pictures.entry(*size).or_insert_with(|| Picture { painter: Painter::new(*size), drawn: 0 });
-            if picture.painter.draw(gpu, &self.config, &self.data, chrono::Local::now(), self.t, moving)? {
+        for (size, lock) in sizes {
+            let picture = self.pictures.entry((size, lock)).or_insert_with(|| Picture { painter: Painter::new(size), drawn: 0 });
+            let config = if lock { &for_lock_screen(&self.config) } else { &self.config };
+            if picture.painter.draw(gpu, config, &self.data, chrono::Local::now(), self.t, moving)? {
                 picture.drawn += 1;
             }
         }
         for i in free {
             let window = &mut self.windows[i];
             let size = window.size();
-            let picture = &self.pictures[&size];
+            let picture = &self.pictures[&(size, window.lock)];
             if window.shown == Some((size, picture.drawn)) {
                 continue;
             }
@@ -323,7 +344,7 @@ impl App {
         if replaced || self.retired_at.elapsed() > Duration::from_secs(5) {
             self.retired.clear();
         }
-        self.pictures.retain(|size, _| self.windows.iter().any(|w| w.size() == *size));
+        self.pictures.retain(|key, _| self.windows.iter().any(|w| (w.size(), w.lock) == *key));
         Ok(())
     }
 
@@ -447,7 +468,7 @@ impl OutputHandler for App {
     }
 
     fn new_output(&mut self, _: &Connection, _: &QueueHandle<Self>, output: WlOutput) {
-        self.add_window(output);
+        self.add_window(output, false);
         self.rebuild_at = Some(Instant::now() + LET_OTHERS_START);
     }
 
@@ -483,7 +504,7 @@ macro_rules! silent {
         }
     )*};
 }
-silent!(WpViewporter, WpViewport, WpFractionalScaleManagerV1);
+silent!(WpViewporter, WpViewport, WpFractionalScaleManagerV1, CosmicSessionLockLayerManagerV1);
 
 delegate_compositor!(App);
 delegate_output!(App);

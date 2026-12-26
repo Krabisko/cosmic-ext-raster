@@ -129,7 +129,7 @@ pub fn start(send: impl Fn(News) -> bool + Send + 'static) {
                 written = state.clone();
             }
 
-            let metrics: Option<Metrics> = config.on.show_system.then(|| reader.read(&config.on));
+            let metrics: Option<Metrics> = (config.on.show_system || config.on.lock_screen && config.on.lock_system).then(|| reader.read(&config.on));
             let profile = profile.lock().unwrap().clone();
             let (saving, running) = (profile.as_deref() == Some("power-saver"), game.as_ref().is_some_and(|g| g.running));
             version += 1;

@@ -3,7 +3,7 @@
 use crate::clock::tenths;
 use crate::{ClockPlace, config_file};
 use std::{fs, io, path::Path};
-use toml_edit::{DocumentMut, Item, TomlError, value};
+use toml_edit::{Array, DocumentMut, Item, TomlError, value};
 
 macro_rules! switches {
     ($($(#[$doc:meta])* $key:ident = $default:literal,)*) => {
@@ -61,6 +61,12 @@ switches! {
     particles = true,
     glow = true,
     vignette = true,
+    // panels and colours like the COSMIC desktop
+    cosmic_look = false,
+    // the lock screen: its own choice of panels, no clock because it has one
+    lock_screen = false,
+    lock_system = false,
+    lock_weather = false,
     // motion
     animate = true,
     animate_while_gaming = false,
@@ -75,12 +81,19 @@ pub struct Config {
     pub scene: String,
     /// Coloured squares instead of characters.
     pub pixels: bool,
+    /// Colour of the COSMIC look as `#rrggbb`; anything else follows the desktop.
+    pub cosmic_color: String,
+    /// Scenes the settings app does not offer.
+    pub hidden: Vec<String>,
     pub clock: ClockPlace,
     /// In percent of the usual size at that place.
     pub clock_size: i64,
     /// For `ClockPlace::Custom`, in percent of the free room: 0 = left or top edge, 100 = right or bottom edge.
     pub clock_x: f64,
     pub clock_y: f64,
+    /// Places of the two panels, in percent of the free room like `clock_x` and `clock_y`.
+    pub system_at: (f64, f64),
+    pub weather_at: (f64, f64),
     pub bottom_margin: i64,
     pub font: String,
     pub fps_performance: i64,
@@ -95,10 +108,14 @@ impl Default for Config {
             game_sync: true,
             scene: "default".into(),
             pixels: false,
+            cosmic_color: "theme".into(),
+            hidden: vec![],
             clock: ClockPlace::Center,
             clock_size: 100,
             clock_x: 50.0,
             clock_y: 34.0,
+            system_at: (0.0, 100.0),
+            weather_at: (100.0, 100.0),
             bottom_margin: 80,
             font: "JetBrainsMono NFM".into(),
             fps_performance: 30,
@@ -136,10 +153,14 @@ impl Config {
             game_sync: flag("game_sync").unwrap_or(picked.is_none()),
             scene: picked.unwrap_or(d.scene),
             pixels: string("style").is_some_and(|s| s == "pixels"),
+            cosmic_color: string("cosmic_color").unwrap_or(d.cosmic_color),
+            hidden: doc.get("hidden").and_then(Item::as_array).map_or(vec![], |a| a.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect()),
             clock: string("clock").and_then(|s| ClockPlace::ALL.into_iter().find(|p| p.name() == s)).unwrap_or(d.clock),
             clock_size: number("clock_size", d.clock_size).clamp(Self::CLOCK_SIZES.0, Self::CLOCK_SIZES.1),
             clock_x: percent("clock_x", d.clock_x),
             clock_y: percent("clock_y", d.clock_y),
+            system_at: (percent("system_x", d.system_at.0), percent("system_y", d.system_at.1)),
+            weather_at: (percent("weather_x", d.weather_at.0), percent("weather_y", d.weather_at.1)),
             bottom_margin: number("bottom_margin", d.bottom_margin).clamp(0, 400),
             font: string("font").unwrap_or(d.font),
             fps_performance: number("fps_performance", d.fps_performance).clamp(1, 60),
@@ -165,10 +186,16 @@ impl Config {
         set("game_sync", value(self.game_sync));
         set("scene", value(&self.scene));
         set("style", value(if self.pixels { "pixels" } else { "ascii" }));
+        set("cosmic_color", value(&self.cosmic_color));
+        set("hidden", value(self.hidden.iter().collect::<Array>()));
         set("clock", value(self.clock.name()));
         set("clock_size", value(self.clock_size));
         set("clock_x", value(self.clock_x));
         set("clock_y", value(self.clock_y));
+        for (x, y, at) in [("system_x", "system_y", self.system_at), ("weather_x", "weather_y", self.weather_at)] {
+            set(x, value(at.0));
+            set(y, value(at.1));
+        }
         set("bottom_margin", value(self.bottom_margin));
         set("font", value(&self.font));
         set("fps_performance", value(self.fps_performance));
@@ -231,6 +258,8 @@ mod tests {
         config.on.show_disk = true;
         config.pixels = true;
         config.on.glow = false;
+        config.cosmic_color = "#5000ff".into();
+        config.hidden = vec!["arch".into(), "275850".into()];
         let out = config.apply(text).unwrap();
         assert!(out.contains("# my city\ncity = \"Košice\" # note\nmine = \"Hack\"\n"), "{out}");
         assert_eq!(Config::parse(&out).unwrap(), config);
@@ -263,7 +292,7 @@ mod tests {
         assert_eq!(read("clock = \"bottom-right\""), (ClockPlace::BottomRight, 100, 50.0, 34.0));
         assert_eq!(read("clock = \"custom\"\nclock_size = 130\nclock_x = 7\nclock_y = 33.33"), (ClockPlace::Custom, 130, 7.0, 33.3));
         assert_eq!(read("clock = \"moon\"\nclock_size = 9000\nclock_x = -4\nclock_y = nan"), (ClockPlace::Center, 200, 0.0, 34.0));
-        let config = Config { clock: ClockPlace::Custom, clock_size: 60, clock_x: 12.3, clock_y: 100.0, ..Config::default() };
+        let config = Config { clock: ClockPlace::Custom, clock_size: 60, clock_x: 12.3, clock_y: 100.0, system_at: (50.0, 0.0), weather_at: (7.5, 33.3), ..Config::default() };
         assert_eq!(Config::parse(&config.apply("").unwrap()).unwrap(), config);
     }
 

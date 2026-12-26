@@ -2,5 +2,5 @@ __pycache__/
 /previews/
 /target/
 *.tmp
-# Goes to a GitHub release: git would keep every version for ever.
-/docs/showcase.mp4
+# Videos go to a GitHub release: git would keep every version for ever.
+/docs/*.mp4

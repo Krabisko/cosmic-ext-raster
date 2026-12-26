@@ -2,12 +2,12 @@
 
 use crate::canvas::{mix, scale};
 use crate::metrics::{HISTORY, short};
-use crate::painter::{Data, Grid};
+use crate::painter::{Data, Desktop, Grid};
 use crate::scene::Rgb;
 use crate::times::{Phase, Season};
 use crate::weather::{Icon, Weather, describe};
 use crate::world::tone;
-use ascii_wallpaper_common::{Config, PANEL_EDGE, PANEL_WIDTH as WIDE, SCREEN, TH, TW, WEATHER_LINES};
+use ascii_wallpaper_common::{Config, PANEL_WIDTH as WIDE, SCREEN, TH, TW, WEATHER_LINES};
 use cairo::{Antialias, Context, FontOptions, FontSlant, FontWeight, Format, HintMetrics, ImageSurface, LinearGradient};
 use chrono::{DateTime, Local, Timelike};
 
@@ -99,6 +99,8 @@ pub struct Facts<'a> {
     pub weather: Option<&'a Weather>,
     /// The scene's own colour for clock and frames.
     pub accent: Option<Rgb>,
+    /// For the COSMIC look.
+    pub desktop: Option<Desktop>,
     /// False while the picture stands still: no seconds then.
     pub moving: bool,
 }
@@ -109,6 +111,7 @@ pub struct Overlay {
     pub stride: usize,
     /// Light the clock throws on the scene.
     pub light: Vec<[f32; 4]>,
+    pub system_height: f64,
 }
 
 /// A line in the system panel.
@@ -130,6 +133,8 @@ struct Pen<'a> {
     k: f64,
     light: Vec<[f32; 4]>,
     pixels: bool,
+    /// Background of the panels in the COSMIC look.
+    base: Option<Rgb>,
 }
 
 type Drawn = Result<(), cairo::Error>;
@@ -138,39 +143,45 @@ impl Overlay {
     pub fn draw(size: Grid, facts: &Facts) -> Result<Self, cairo::Error> {
         let mut surface = ImageSurface::create(Format::ARgb32, size.width as i32, size.height as i32)?;
         let k = size.width as f64 / SCREEN;
-        let light = {
+        let (light, system_height) = {
             let cr = Context::new(&surface)?;
             cr.scale(k, k);
             set_font(&cr, &facts.config.font, TW)?;
             let tone = tone(facts.phase);
-            let color = facts.accent.map_or(tone.text, |a| mix([255.0; 3], a, 0.12));
+            let color = if facts.desktop.is_some() { [255.0; 3] } else { facts.accent.map_or(tone.text, |a| mix([255.0; 3], a, 0.12)) };
             let mut pen = Pen {
                 cr: &cr,
                 size,
                 color,
-                accent: facts.accent.unwrap_or(tone.accent),
+                accent: facts.desktop.map(|d| readable(d.accent)).or(facts.accent).unwrap_or(tone.accent),
                 height: size.height as f64 / k,
                 k,
                 light: vec![[0.0; 4]; size.rows * size.cols],
                 pixels: facts.config.pixels,
+                base: facts.desktop.map(|d| d.base),
             };
             let on = &facts.config.on;
-            let bottom = facts.config.panel_bottom(pen.height, size.logical_height.into());
-            if on.show_system {
-                pen.system(PANEL_EDGE, bottom, facts)?;
+            let corner = |at, height| facts.config.panel_corner(at, height, pen.height, size.logical_height.into());
+            let list = if on.show_system { rows(facts) } else { vec![] };
+            let lines = system_lines(&list);
+            let system_height = lines as f64 * TH;
+            if lines > 0 {
+                let (x, y) = corner(facts.config.system_at, system_height);
+                pen.system(x, y, lines, &list)?;
             }
             if on.show_weather {
-                pen.weather(SCREEN - PANEL_EDGE - WIDE, bottom, facts)?;
+                let (x, y) = corner(facts.config.weather_at, WEATHER_LINES as f64 * TH);
+                pen.weather(x, y, facts)?;
             }
             if on.show_clock {
                 pen.clock(facts)?;
             }
-            pen.light
+            (pen.light, system_height)
         };
         surface.flush();
         let stride = surface.stride() as usize;
         let pixels = surface.data().map(|d| d.to_vec()).unwrap_or_else(|_| vec![0; stride * size.height as usize]);
-        Ok(Self { pixels, stride, light })
+        Ok(Self { pixels, stride, light, system_height })
     }
 }
 
@@ -256,6 +267,18 @@ fn rows(facts: &Facts) -> Vec<Row> {
     out
 }
 
+/// Height of a row in lines. A meter needs one; the last group is spaced wider.
+fn step(list: &[Row], i: usize) -> f64 {
+    let gap = list.iter().position(|r| matches!(r, Row::Gap)).unwrap_or(list.len());
+    if i == gap { 0.7 } else if i > gap { 1.4 } else { 1.0 }
+}
+
+/// Lines of the whole system panel.
+fn system_lines(list: &[Row]) -> usize {
+    let used: f64 = (0..list.len()).map(|i| step(list, i)).sum();
+    if list.is_empty() { 0 } else { ((1.3 + used + 0.9).ceil() as usize).max(4) }
+}
+
 fn amount(m: &crate::metrics::Memory) -> String {
     if m.total >= 1000.0 {
         format!("{:.1}/{:.1}T", m.used / 1024.0, m.total / 1024.0)
@@ -266,6 +289,12 @@ fn amount(m: &crate::metrics::Memory) -> String {
     }
 }
 
+/// A dark colour such as #5000ff made light enough for text on a dark panel.
+fn readable(rgb: Rgb) -> Rgb {
+    let bright = 0.3 * rgb[0] + 0.6 * rgb[1] + 0.1 * rgb[2];
+    mix(rgb, [255.0; 3], ((115.0 - bright) / (255.0 - bright)).max(0.0))
+}
+
 /// Green to red.
 fn heat(f: f64) -> Rgb {
     let f = f as f32;
@@ -273,6 +302,11 @@ fn heat(f: f64) -> Rgb {
 }
 
 impl Pen<'_> {
+    /// Colour of a load from 0 to 1. COSMIC draws bars in the accent colour.
+    fn heat(&self, f: f64) -> Rgb {
+        if self.base.is_some() { self.accent } else { heat(f) }
+    }
+
     fn source(&self, rgb: Rgb, alpha: f64) {
         let v = rgb.map(|v| f64::from(v.min(255.0)) / 255.0);
         self.cr.set_source_rgba(v[0], v[1], v[2], alpha);
@@ -316,8 +350,69 @@ impl Pen<'_> {
         self.cr.fill()
     }
 
+    /// A panel like a small COSMIC window: header with the title in the middle, frame in the accent colour.
+    fn window(&self, x: f64, y: f64, h: f64, title: &str, base: Rgb) -> Drawn {
+        let cr = self.cr;
+        let middle = x + (WIDE - title.len() as f64 * TW) / 2.0;
+        // Corners in steps, as pixels and characters have them.
+        let shape = |left: f64, top: f64, w: f64, h: f64| {
+            for inset in [0.0, 4.0, 8.0] {
+                cr.rectangle(left + inset, top + 8.0 - inset, w - 2.0 * inset, h - 16.0 + 2.0 * inset);
+            }
+            cr.fill()
+        };
+        cr.save()?;
+        cr.set_operator(cairo::Operator::Source); // a see-through inside, without the frame below it
+        if self.pixels {
+            self.source(self.accent, 1.0);
+            shape(x, y - 5.0, WIDE, h)?;
+            self.source(base, 0.92);
+            shape(x + 3.0, y - 2.0, WIDE - 6.0, h - 6.0)?;
+        } else {
+            self.source(base, 0.92);
+            shape(x, y + 4.0, WIDE, h - 8.0)?;
+        }
+        cr.restore()?;
+        self.text(middle, y, title, self.color, 1.0)?;
+        if self.pixels {
+            // minimize, maximize, close
+            self.source(self.color, 0.9);
+            let (left, top) = (x + WIDE - 72.0, y + 4.0);
+            cr.rectangle(left, top + 4.0, 10.0, 2.0);
+            for (a, b, w, h) in [(0.0, 0.0, 10.0, 2.0), (0.0, 8.0, 10.0, 2.0), (0.0, 2.0, 2.0, 6.0), (8.0, 2.0, 2.0, 6.0)] {
+                cr.rectangle(left + 22.0 + a, top + b, w, h);
+            }
+            for i in 0..5 {
+                let i = f64::from(i) * 2.0;
+                cr.rectangle(left + 44.0 + i, top + i, 2.0, 2.0);
+                if i != 4.0 {
+                    cr.rectangle(left + 52.0 - i, top + i, 2.0, 2.0);
+                }
+            }
+            return cr.fill();
+        }
+        let name = " ".repeat(title.len() + 2);
+        self.text(x, y, &format!(".{name:-^0$}.", PANEL - 2), self.accent, 1.0)?;
+        cr.save()?;
+        cr.set_operator(cairo::Operator::Source);
+        self.source(base, 0.92);
+        cr.rectangle(x + WIDE - 10.0 * TW, y + 4.0, 7.0 * TW, TH - 4.0);
+        cr.fill()?;
+        cr.restore()?;
+        self.text(x + WIDE - 9.0 * TW, y, "_ o x", self.color, 0.9)?;
+        let rows = (h / TH).round() as usize;
+        for r in 1..rows - 1 {
+            self.text(x, y + r as f64 * TH, "|", self.accent, 1.0)?;
+            self.text(x + WIDE - TW, y + r as f64 * TH, "|", self.accent, 1.0)?;
+        }
+        self.text(x, y + h - TH, &format!("'{}'", "-".repeat(PANEL - 2)), self.accent, 1.0)
+    }
+
     fn panel(&self, x: f64, y: f64, lines: usize, title: &str) -> Drawn {
         let (cr, h) = (self.cr, lines as f64 * TH);
+        if let Some(base) = self.base {
+            return self.window(x, y, h, title, base);
+        }
         cr.new_path();
         let corners = [(x + WIDE - 10.0, y + 14.0, -90.0), (x + WIDE - 10.0, y + h - 12.0, 0.0), (x + 10.0, y + h - 12.0, 90.0), (x + 10.0, y + 14.0, 180.0f64)];
         for (cx, cy, a) in corners {
@@ -355,17 +450,7 @@ impl Pen<'_> {
         self.text(x + (5 + title.len()) as f64 * TW, y, " ]", self.accent, 0.8)
     }
 
-    fn system(&self, x: f64, bottom: f64, facts: &Facts) -> Drawn {
-        let list = rows(facts);
-        if list.is_empty() {
-            return Ok(());
-        }
-        // A meter needs one line; the last group is spaced wider.
-        let gap = list.iter().position(|r| matches!(r, Row::Gap)).unwrap_or(list.len());
-        let step = |i: usize, row: &Row| if matches!(row, Row::Gap) { 0.7 } else if i > gap { 1.4 } else { 1.0 };
-        let used: f64 = list.iter().enumerate().map(|(i, r)| step(i, r)).sum();
-        let lines = ((1.3 + used + 0.9).ceil() as usize).max(4);
-        let y = bottom - lines as f64 * TH;
+    fn system(&self, x: f64, y: f64, lines: usize, list: &[Row]) -> Drawn {
         self.panel(x, y, lines, "system")?;
         let mut top = y + 1.3 * TH;
         for (i, row) in list.iter().enumerate() {
@@ -374,7 +459,7 @@ impl Pen<'_> {
                 Row::Text(label, text, rgb) => {
                     let rgb = if *rgb == [0.0; 3] { self.accent } else { *rgb };
                     self.text(x + 2.0 * TW, top, label, self.color, 0.6)?;
-                    self.text(x + if label.is_empty() { 7.0 } else { 17.0 } * TW, top, text, rgb, if i > gap { 1.0 } else { 0.8 })?;
+                    self.text(x + if label.is_empty() { 7.0 } else { 17.0 } * TW, top, text, rgb, if step(list, i) > 1.0 { 1.0 } else { 0.8 })?;
                 }
                 Row::Cores(cores) => {
                     // one coloured character per core; more than 56 cores are drawn in groups
@@ -382,7 +467,7 @@ impl Pen<'_> {
                     for (k, some) in cores.chunks(group).enumerate() {
                         let load = some.iter().sum::<f64>() / some.len() as f64 / 100.0;
                         let level = (load * 8.0).round() as usize;
-                        self.level(x + (7 + k) as f64 * TW, top, level, "._-:=+*#@", heat(load), 0.55 + 0.45 * load)?;
+                        self.level(x + (7 + k) as f64 * TW, top, level, "._-:=+*#@", self.heat(load), 0.55 + 0.45 * load)?;
                     }
                 }
                 Row::Meter { name, load, text, past } => {
@@ -396,7 +481,7 @@ impl Pen<'_> {
                     self.shapes(x + 6.0 * TW, top, &format!("[{}]", " ".repeat(20)), self.color, 0.6)?;
                     self.shapes(x + (7 + n) as f64 * TW, top, &".".repeat(20 - n), self.color, 0.3)?;
                     for k in 0..n {
-                        self.shapes(x + (7 + k) as f64 * TW, top, "#", heat(k as f64 / 19.0), 1.0)?;
+                        self.shapes(x + (7 + k) as f64 * TW, top, "#", self.heat(k as f64 / 19.0), 1.0)?;
                     }
                     self.text(x + 29.0 * TW, top, text, self.color, 1.0)?;
                     for (k, load) in past.iter().enumerate() {
@@ -406,15 +491,14 @@ impl Pen<'_> {
                     }
                 }
             }
-            top += step(i, row) * TH;
+            top += step(list, i) * TH;
         }
         Ok(())
     }
 
-    fn weather(&self, x: f64, bottom: f64, facts: &Facts) -> Drawn {
+    fn weather(&self, x: f64, y: f64, facts: &Facts) -> Drawn {
         let (on, now) = (&facts.config.on, &facts.now);
         let hms = |h: f64| format!("{:02}:{:02}", h as i64, (h.fract() * 60.0).round() as i64 % 60);
-        let y = bottom - WEATHER_LINES as f64 * TH;
         self.panel(x, y, WEATHER_LINES, "weather")?;
         let Some(w) = facts.weather else {
             if facts.config.city.is_empty() {

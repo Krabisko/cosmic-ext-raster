@@ -1,12 +1,13 @@
 //! Settings window for the ASCII live wallpaper, in the style of COSMIC Settings.
 
-mod clock_area;
+mod drag;
 
-use ascii_wallpaper_common::{ClockPlace, Config, NAME, find_scene, personal_scenes, scenes, state_file};
+use ascii_wallpaper_common::{ClockPlace, Config, NAME, PANEL_WIDTH, TH, WEATHER_LINES, find_scene, personal_scenes, scenes, state_file};
 use cosmic::app::{Core, Settings, Task};
 use cosmic::iced::{Alignment, Length, Size, Subscription};
 use cosmic::widget::{self, icon, nav_bar, settings};
 use cosmic::{Application, ApplicationExt, Element, executor};
+use drag::{Item, Place};
 use std::{fs, path::PathBuf, time::Duration};
 use tokio::process::Command;
 
@@ -42,6 +43,13 @@ enum Message {
     GameSync(bool),
     Scene(usize),
     Style(usize),
+    Color(usize),
+    /// Open or close the list of all wallpapers.
+    Manage,
+    Hide(String, bool),
+    /// Asks once more, then moves the files to the trash.
+    Delete(String),
+    Deleted(Result<(), String>),
     OpenFolder,
     Switch(&'static str, bool),
     Clock(usize),
@@ -49,7 +57,12 @@ enum Message {
     ClockX(i64),
     ClockY(i64),
     /// Dragged: the new upper left corner on a screen 1920 wide.
-    ClockMoved(f64, f64),
+    Moved(Item, f64, f64),
+    /// Places of the panels, in percent.
+    SystemX(i64),
+    SystemY(i64),
+    WeatherX(i64),
+    WeatherY(i64),
     Margin(i64),
     City(String),
     CitySubmit,
@@ -58,7 +71,8 @@ enum Message {
     Save(u64),
     Tick,
     Status(Status),
-    Preview(u64, Result<PathBuf, String>),
+    /// The picture and the height of the system panel in it.
+    Preview(u64, Result<(PathBuf, f64), String>),
 }
 
 /// What the running wallpaper reports.
@@ -79,10 +93,16 @@ struct App {
     nav: nav_bar::Model,
     config: Config,
     city: String,
-    scenes: Vec<(String, String)>, // file name, label
+    scenes: Vec<Entry>,
+    /// Those that are not hidden, and their labels.
+    choices: Vec<String>,
     scene_labels: Vec<String>,
+    managing: bool,
+    /// Waits for the second click.
+    deleting: Option<String>,
     clocks: Vec<&'static str>,
     styles: Vec<&'static str>,
+    colors: Vec<&'static str>,
     status: Status,
     error: Option<String>,
     /// Counts edits, so only the last one in a quick series is saved and previewed.
@@ -95,12 +115,40 @@ struct App {
     outdated_preview: bool,
     preview: Option<widget::image::Handle>,
     preview_busy: bool,
+    system_height: f64,
 }
 
-/// File names and labels of all scenes.
-fn scene_list() -> Vec<(String, String)> {
-    let label = |title: String, game: Option<String>| game.map_or(title.clone(), |game| format!("{game} – {title}"));
-    scenes().into_iter().map(|s| (s.id, label(s.title, s.game))).collect()
+struct Entry {
+    /// File name without `.txt`.
+    id: String,
+    label: String,
+    /// Lies in the person's own folder, so it can be deleted.
+    own: bool,
+}
+
+/// Colours for the COSMIC look: name, and what stands in the settings file.
+const COLORS: [(&str, &str); 8] = [
+    ("Desktop accent", "theme"),
+    ("Violet", "#5000ff"),
+    ("Orange", "#ff5000"),
+    ("COSMIC cyan", "#63d0df"),
+    ("Blue", "#3584ff"),
+    ("Green", "#3ddc84"),
+    ("Pink", "#ff4fa3"),
+    ("Gold", "#ffb800"),
+];
+
+/// Move a scene from the person's own folder to the trash, with its pixel version.
+async fn trash(id: String) -> Result<(), String> {
+    let folder = personal_scenes();
+    let name = format!("{id}.txt");
+    for file in [folder.join("pixels").join(&name), folder.join(&name)].into_iter().filter(|f| f.is_file()) {
+        let out = Command::new("gio").arg("trash").arg("--").arg(&file).output().await.map_err(|e| format!("gio: {e}"))?;
+        if !out.status.success() {
+            return Err(format!("Not deleted: {}", String::from_utf8_lossy(&out.stderr).trim()));
+        }
+    }
+    Ok(())
 }
 
 async fn run(program: &str, args: &[&str]) -> String {
@@ -124,11 +172,12 @@ async fn status() -> Status {
 }
 
 /// Let the wallpaper program draw one still frame with the saved settings.
-async fn draw_preview(edit: u64) -> Result<PathBuf, String> {
+async fn draw_preview(edit: u64) -> Result<(PathBuf, f64), String> {
     let dir = std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, PathBuf::from);
     let file = dir.join(format!("cosmic-ext-ascii-wallpaper-preview-{}-{edit}.png", std::process::id()));
     let out = Command::new(wallpaper()).arg("--preview").arg(&file).output().await.map_err(|e| e.to_string())?;
-    if out.status.success() { Ok(file) } else { Err("The preview could not be drawn.".into()) }
+    let height = String::from_utf8_lossy(&out.stdout).trim().strip_prefix("system panel height: ").and_then(|h| h.parse().ok());
+    if out.status.success() { Ok((file, height.unwrap_or(0.0))) } else { Err("The preview could not be drawn.".into()) }
 }
 
 impl App {
@@ -140,6 +189,38 @@ impl App {
             tokio::time::sleep(Duration::from_millis(350)).await;
             Message::Save(edit)
         })
+    }
+
+    /// Look for scenes again, also those added while the window is open.
+    fn list_scenes(&mut self) {
+        let own = personal_scenes();
+        let label = |title: String, game: Option<String>| game.map_or(title.clone(), |game| format!("{game} – {title}"));
+        self.scenes = scenes().into_iter().map(|s| Entry { own: s.path.starts_with(&own), label: label(s.title, s.game), id: s.id }).collect();
+        // The scene in use stays, or the list would show nothing as chosen.
+        let shown = self.scenes.iter().filter(|s| s.id == self.config.scene || !self.config.hidden.contains(&s.id));
+        (self.choices, self.scene_labels) = shown.map(|s| (s.id.clone(), s.label.clone())).unzip();
+    }
+
+    /// Every wallpaper with a switch, and a button to delete the person's own.
+    fn manage_section(&self) -> Element<'_, Message> {
+        let button = widget::button::standard(if self.managing { "Done" } else { "Manage" }).on_press(Message::Manage);
+        let mut section = settings::section()
+            .title("Wallpapers in the list")
+            .add(settings::item::builder("Hide or delete").description("Those that came with the program can only be hidden").control(button));
+        for scene in self.scenes.iter().filter(|_| self.managing) {
+            let mut row = widget::row::with_capacity(2).spacing(cosmic::theme::spacing().space_s).align_y(Alignment::Center);
+            if scene.own {
+                let sure = self.deleting.as_ref() == Some(&scene.id);
+                let button = if sure { widget::button::destructive("Move to trash?") } else { widget::button::standard("Delete") };
+                row = row.push(button.on_press(Message::Delete(scene.id.clone())));
+            }
+            let id = scene.id.clone();
+            let row = row.push(widget::toggler(!self.config.hidden.contains(&scene.id)).on_toggle(move |on| Message::Hide(id.clone(), !on)));
+            let in_use = if scene.id == self.config.scene { "In use" } else { "" };
+            let item = settings::item::builder(scene.label.as_str());
+            section = section.add(if in_use.is_empty() { item } else { item.description(in_use) }.control(row));
+        }
+        section.into()
     }
 
     /// Take over what was changed in config.toml by hand or by another program.
@@ -187,18 +268,33 @@ impl App {
         }
     }
 
-    /// The preview with the clock ready to be dragged.
-    fn clock_picture(&self) -> Element<'_, Message> {
+    /// The preview with clock and panels ready to be dragged.
+    fn drag_picture(&self) -> Element<'_, Message> {
         let mut layers = vec![self.picture()];
-        if self.preview.is_some() && self.config.on.show_clock {
-            let clock = self.config.clock_box(PREVIEW_HEIGHT, PREVIEW_HEIGHT);
-            layers.push(widget::canvas(clock_area::ClockArea { clock }).width(Length::Fill).height(Length::Fill).into());
+        if self.preview.is_some() {
+            let (config, mut places) = (&self.config, vec![]);
+            let panel = |item, at, height| {
+                let (left, top) = config.panel_corner(at, height, PREVIEW_HEIGHT, PREVIEW_HEIGHT);
+                Place { item, left, top, width: PANEL_WIDTH, height }
+            };
+            if config.on.show_system && self.system_height > 0.0 {
+                places.push(panel(Item::System, config.system_at, self.system_height));
+            }
+            if config.on.show_weather {
+                places.push(panel(Item::Weather, config.weather_at, WEATHER_LINES as f64 * TH));
+            }
+            if config.on.show_clock {
+                let c = config.clock_box(PREVIEW_HEIGHT, PREVIEW_HEIGHT);
+                places.push(Place { item: Item::Clock, left: c.left, top: c.top, width: c.width, height: c.height });
+            }
+            layers.push(widget::canvas(drag::DragArea { places }).width(Length::Fill).height(Length::Fill).into());
         }
         cosmic::iced::widget::Stack::with_children(layers).into()
     }
 
     fn scene_page(&self) -> Vec<Element<'_, Message>> {
-        let scene = self.scenes.iter().position(|(id, _)| *id == self.config.scene);
+        let scene = self.choices.iter().position(|id| *id == self.config.scene);
+        let color = COLORS.iter().position(|(_, value)| self.config.cosmic_color.eq_ignore_ascii_case(value));
         let sync = self.config.game_sync;
         let following = match &self.status.game {
             Some(game) if sync && self.status.game_scene => format!("Now showing: {game}"),
@@ -214,6 +310,19 @@ impl App {
                 .add(settings::item::builder(scene_name).control(widget::dropdown(&self.scene_labels, scene, Message::Scene)))
                 .add(settings::item::builder("Style").control(widget::dropdown(&self.styles, Some(usize::from(self.config.pixels)), Message::Style)))
                 .into(),
+            self.manage_section(),
+            self.section("Look", &[("cosmic_look", "COSMIC look", "Panels like COSMIC windows, and the scene in one colour")]),
+            settings::section()
+                .add(settings::item::builder("Colour of the COSMIC look").description("Any other: cosmic_color in config.toml").control(widget::dropdown(&self.colors, color, Message::Color)))
+                .into(),
+            self.section(
+                "Lock screen",
+                &[
+                    ("lock_screen", "Show the scene there too", "Moving, and without our clock: the lock screen has its own. Needs a recent COSMIC"),
+                    ("lock_system", "System panel there", "Its rows are on the Metrics page"),
+                    ("lock_weather", "Weather panel there", ""),
+                ],
+            ),
             settings::section()
                 .title("Your own scenes")
                 .add(
@@ -240,8 +349,14 @@ impl App {
         let place = ClockPlace::ALL.iter().position(|p| *p == self.config.clock);
         let (x, y) = self.config.clock_box(PREVIEW_HEIGHT, PREVIEW_HEIGHT).percent(PREVIEW_HEIGHT);
         let (low, high) = Config::CLOCK_SIZES;
+        let place_of = |title: &'static str, at: (f64, f64), x: fn(i64) -> Message, y: fn(i64) -> Message| {
+            settings::section()
+                .title(title)
+                .add(settings::item::builder("Left to right").description("Or drag the panel in the picture").control(slider(at.0.round() as i64, 0..=100, 1, x, "%")))
+                .add(settings::item::builder("Top to bottom").control(slider(at.1.round() as i64, 0..=100, 1, y, "%")))
+        };
         vec![
-            widget::container(self.clock_picture()).max_width(720.0).center_x(Length::Fill).into(),
+            widget::container(self.drag_picture()).max_width(720.0).center_x(Length::Fill).into(),
             settings::section()
                 .title("Clock size and position")
                 .add(settings::item::builder("Position").description("Or drag the clock in the picture").control(widget::dropdown(&self.clocks, place, Message::Clock)))
@@ -250,7 +365,9 @@ impl App {
                 .add(settings::item::builder("Top to bottom").control(slider(y.round() as i64, 0..=100, 1, Message::ClockY, "%")))
                 .into(),
             self.section("Clock", &[("show_clock", "Clock", ""), ("show_seconds", "Seconds bar", ""), ("show_date", "Date", "")]),
-            self.section("Panels", &[("show_system", "System panel", "Its rows are on the Metrics page"), ("show_weather", "Weather panel", "")]),
+            self.section("Panels on the desktop", &[("show_system", "System panel", "Its rows are on the Metrics page"), ("show_weather", "Weather panel", "")]),
+            place_of("System panel position", self.config.system_at, Message::SystemX, Message::SystemY).into(),
+            place_of("Weather panel position", self.config.weather_at, Message::WeatherX, Message::WeatherY).into(),
             settings::section()
                 .title("Layout")
                 .add(settings::item::builder("Space for the dock").description("Keeps the panels above it").control(pixels(self.config.bottom_margin)))
@@ -417,15 +534,18 @@ impl Application for App {
             Err(error) => (Config::default(), Some(error)),
         };
         let error_in_file = error.is_some();
-        let scenes = scene_list();
         let mut app = App {
             core,
             nav,
             city: config.city.clone(),
-            scene_labels: scenes.iter().map(|(_, label)| label.clone()).collect(),
-            scenes,
+            scenes: vec![],
+            choices: vec![],
+            scene_labels: vec![],
+            managing: false,
+            deleting: None,
             clocks: vec!["Center", "Bottom right", "Custom"],
             styles: vec!["ASCII characters", "Pixels"],
+            colors: COLORS.map(|c| c.0).to_vec(),
             config,
             status: Status::default(),
             error,
@@ -435,7 +555,9 @@ impl Application for App {
             outdated_preview: false,
             preview: None,
             preview_busy: false,
+            system_height: 0.0,
         };
+        app.list_scenes();
         let title = match app.core.main_window_id() {
             Some(window) => app.set_window_title("ASCII Wallpaper".into(), window),
             None => Task::none(),
@@ -494,7 +616,7 @@ impl Application for App {
             }
             Message::Scene(i) => {
                 // The list may have become shorter in the meantime.
-                if let Some((id, _)) = self.scenes.get(i) {
+                if let Some(id) = self.choices.get(i) {
                     self.config.scene = id.clone();
                     return self.changed();
                 }
@@ -502,6 +624,38 @@ impl Application for App {
             Message::Style(i) => {
                 self.config.pixels = i == 1;
                 return self.changed();
+            }
+            Message::Color(i) => {
+                if let Some((_, value)) = COLORS.get(i) {
+                    self.config.cosmic_color = (*value).into();
+                    return self.changed();
+                }
+            }
+            Message::Manage => (self.managing, self.deleting) = (!self.managing, None),
+            Message::Hide(id, hide) => {
+                self.config.hidden.retain(|h| *h != id);
+                if hide {
+                    self.config.hidden.push(id);
+                }
+                self.list_scenes();
+                return self.changed();
+            }
+            Message::Delete(id) => {
+                if self.deleting.as_ref() != Some(&id) {
+                    self.deleting = Some(id);
+                    return Task::none();
+                }
+                self.deleting = None;
+                return cosmic::task::future(async move { Message::Deleted(trash(id).await) });
+            }
+            Message::Deleted(result) => {
+                self.error = result.err();
+                self.list_scenes();
+                if !self.scenes.iter().any(|s| s.id == self.config.scene) && !self.config.scene.contains('/') {
+                    self.config.scene = "default".into();
+                    self.list_scenes();
+                    return self.changed();
+                }
             }
             Message::Clock(i) => {
                 if let Some(place) = ClockPlace::ALL.get(i) {
@@ -523,8 +677,28 @@ impl Application for App {
                 self.config.clock_y = v as f64;
                 return self.changed();
             }
-            Message::ClockMoved(left, top) => {
-                self.config.move_clock(left, top, PREVIEW_HEIGHT);
+            Message::Moved(item, left, top) => {
+                match item {
+                    Item::Clock => self.config.move_clock(left, top, PREVIEW_HEIGHT),
+                    Item::System => self.config.system_at = self.config.panel_percent((left, top), self.system_height, PREVIEW_HEIGHT),
+                    Item::Weather => self.config.weather_at = self.config.panel_percent((left, top), WEATHER_LINES as f64 * TH, PREVIEW_HEIGHT),
+                }
+                return self.changed();
+            }
+            Message::SystemX(v) => {
+                self.config.system_at.0 = v as f64;
+                return self.changed();
+            }
+            Message::SystemY(v) => {
+                self.config.system_at.1 = v as f64;
+                return self.changed();
+            }
+            Message::WeatherX(v) => {
+                self.config.weather_at.0 = v as f64;
+                return self.changed();
+            }
+            Message::WeatherY(v) => {
+                self.config.weather_at.1 = v as f64;
                 return self.changed();
             }
             Message::Margin(v) => {
@@ -552,19 +726,15 @@ impl Application for App {
             }
             Message::Save(_) => {}
             Message::Tick => {
-                // scenes that were added while the window is open
-                let scenes = scene_list();
-                if scenes != self.scenes {
-                    self.scene_labels = scenes.iter().map(|(_, label)| label.clone()).collect();
-                    self.scenes = scenes;
-                }
+                self.list_scenes();
                 let status = cosmic::task::future(async { Message::Status(status().await) });
                 return if self.outdated_preview { Task::batch([status, self.refresh_preview()]) } else { status };
             }
             Message::Status(status) => self.status = status,
             Message::Preview(edit, result) => {
-                if let Ok(file) = &result {
+                if let Ok((file, system_height)) = &result {
                     if edit == self.edit {
+                        self.system_height = *system_height;
                         self.preview = fs::read(file).ok().map(widget::image::Handle::from_bytes);
                     }
                     let _ = fs::remove_file(file);
@@ -615,14 +785,20 @@ mod tests {
         }
         let (mut app, _) = App::init(Core::default(), ());
         assert!(app.scenes.len() >= 13, "all scenes are offered");
-        let pinned = app.scenes.iter().position(|(id, _)| id == "275850").unwrap();
+        let pinned = app.choices.iter().position(|id| id == "275850").unwrap();
         for message in [
             Message::Scene(pinned),
             Message::Clock(1),
             Message::ClockSize(120),
-            Message::ClockMoved(-50.0, 300.0), // becomes custom, half the number for the same size
+            Message::Moved(Item::Weather, 24.0, 24.0),
+            Message::SystemX(40),
+            Message::Moved(Item::Clock, -50.0, 300.0), // becomes custom, half the number for the same size
             Message::ClockY(70),
             Message::Style(1),
+            Message::Color(1),
+            Message::Hide("arch".into(), true),
+            Message::Hide("pop".into(), true),
+            Message::Hide("pop".into(), false),
             Message::Margin(120),
             Message::City(" Vienna ".into()),
             Message::CitySubmit,
@@ -634,6 +810,7 @@ mod tests {
         ] {
             let _ = app.update(message);
         }
+        assert!(!app.choices.contains(&"arch".into()) && app.choices.contains(&"pop".into()) && app.scenes.iter().any(|s| s.id == "arch"));
         let _ = app.update(Message::Save(app.edit - 1));
         assert!(!dir.join(".config/cosmic-ext-ascii-wallpaper/config.toml").exists(), "older edits are not saved");
         let _ = app.update(Message::Save(app.edit));
@@ -643,10 +820,14 @@ mod tests {
             game_sync: false,
             scene: "275850".into(),
             pixels: true,
+            cosmic_color: "#5000ff".into(),
+            hidden: vec!["arch".into()],
             clock: ClockPlace::Custom,
             clock_size: 60,
             clock_x: 0.0,
             clock_y: 70.0,
+            system_at: (40.0, 100.0),
+            weather_at: (0.0, 0.0),
             bottom_margin: 120,
             fps_performance: 48,
             fps_balanced: 12,
@@ -672,6 +853,23 @@ mod tests {
         fs::write(&file, text).unwrap();
         let _ = app.update(Message::Tick);
         assert_eq!((&app.error, &app.config), (&None, &expected));
+
+        // Deleting needs two clicks. When the scene in use is gone, the usual one takes its place.
+        let own = personal_scenes();
+        fs::create_dir_all(&own).unwrap();
+        fs::write(own.join("mine.txt"), "title: Mine\n").unwrap();
+        app.list_scenes();
+        let mine = app.choices.iter().position(|id| id == "mine").unwrap();
+        let _ = app.update(Message::Scene(mine));
+        let _ = app.update(Message::Save(app.edit));
+        assert_eq!(app.scenes.iter().filter(|s| s.own).map(|s| s.id.as_str()).collect::<Vec<_>>(), ["mine"]);
+        let _ = app.update(Message::Delete("mine".into()));
+        assert_eq!(app.deleting.as_deref(), Some("mine"));
+        let _ = app.update(Message::Delete("mine".into()));
+        assert_eq!(app.deleting, None);
+        fs::remove_file(own.join("mine.txt")).unwrap();
+        let _ = app.update(Message::Deleted(Ok(())));
+        assert_eq!(app.config.scene, "default");
         fs::remove_dir_all(&dir).unwrap();
     }
 

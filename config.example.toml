@@ -7,6 +7,8 @@ game_sync = true
 scene = "default"
 style = "ascii"         # or "pixels": the same scenes as pixel art
 
+hidden = []             # scenes the settings app does not offer, for example ["arch", "pop"]
+
 # City for weather, sunrise and sunset. Sent to open-meteo.com. Empty = no lookups.
 city = ""
 
@@ -14,6 +16,10 @@ clock = "center"        # or "bottom-right" (half as large), or "custom": at clo
 clock_size = 100        # percent of the usual size, 25 to 200
 clock_x = 50.0          # only for "custom", in percent: 0 = left edge, 100 = right edge
 clock_y = 34.0          # 0 = top, 100 = bottom
+system_x = 0.0          # place of the system panel, in percent like clock_x and clock_y
+system_y = 100.0
+weather_x = 100.0       # place of the weather panel
+weather_y = 100.0
 bottom_margin = 80      # pixels kept free for the dock
 font = "JetBrainsMono NFM"
 fps_performance = 30    # frames per second in the "performance" power profile
@@ -54,5 +60,10 @@ seasons = true
 particles = true
 glow = true
 vignette = true
+cosmic_look = false     # panels like COSMIC windows, scene in one colour
+cosmic_color = "theme"  # that colour: "theme" = accent of your COSMIC theme, or for example "#5000ff"
+lock_screen = false     # the scene on the lock screen of COSMIC too, without our clock
+lock_system = false     # system panel there; its rows are those of the desktop
+lock_weather = false    # weather panel there
 animate = true
 animate_while_gaming = false

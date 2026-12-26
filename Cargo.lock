@@ -1069,6 +1069,7 @@ dependencies = [
  "calloop",
  "calloop-wayland-source",
  "chrono",
+ "cosmic-protocols",
  "nvml-wrapper",
  "pollster",
  "raw-window-handle",

@@ -107,6 +107,8 @@ pub fn run(out: &str, args: &[String]) -> Result<(), String> {
         let stride = size.width as i32 * 4;
         let picture = cairo::ImageSurface::create_for_data(pixels, cairo::Format::Rgb24, size.width as i32, size.height as i32, stride);
         let mut file = std::fs::File::create(out).map_err(|e| format!("{out}: {e}"))?;
+        // The settings app needs it to let people grab the panel.
+        println!("system panel height: {}", painter.system_height);
         return picture.map_err(|e| e.to_string())?.write_to_png(&mut file).map_err(|e| e.to_string());
     }
     let mut ffmpeg = Command::new("ffmpeg")

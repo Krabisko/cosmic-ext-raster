@@ -9,7 +9,7 @@ use crate::steam::Game;
 use crate::times::{Phase, Season};
 use crate::weather::Weather;
 use crate::world::{Conditions, World};
-use ascii_wallpaper_common::{Config, find_scene};
+use ascii_wallpaper_common::{Config, cosmic_theme, find_scene};
 use chrono::{DateTime, Datelike, Local, Timelike};
 use std::{fs, path::PathBuf, time::Duration, time::Instant, time::SystemTime};
 
@@ -57,6 +57,27 @@ impl Grid {
     }
 }
 
+/// Colours of the COSMIC desktop.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Desktop {
+    pub accent: Rgb,
+    pub base: Rgb,
+}
+
+impl Desktop {
+    /// The dark theme in use, also on a light desktop: the scenes are dark.
+    /// shortcut: reads theme format v2 only, else COSMIC's standard colours; extend when a v3 appears.
+    fn read(chosen: &str) -> Self {
+        let color = |part: &str, or: Rgb| fs::read_to_string(cosmic_theme(part)).ok().and_then(|t| first_color(&t)).unwrap_or(or);
+        Self { accent: hex(chosen).unwrap_or_else(|| color("accent", [99.0, 208.0, 223.0])), base: color("background", [27.0, 27.0, 27.0]) }
+    }
+}
+
+/// The first `base: "#RRGGBBAA"` in a theme file.
+fn first_color(text: &str) -> Option<Rgb> {
+    hex(text.split_once("base: \"")?.1.get(..7)?)
+}
+
 /// A scene file and when it was changed.
 type Source = Option<(PathBuf, Option<SystemTime>)>;
 
@@ -71,6 +92,9 @@ pub struct Painter {
     wanted: String,
     file: SceneFile,
     accent: Option<Rgb>,
+    desktop: Option<Desktop>,
+    /// Height of the system panel as last drawn, on a screen 1920 wide.
+    pub system_height: f64,
     world: Option<World>,
     world_key: String,
     overlay_key: String,
@@ -86,6 +110,14 @@ fn scene_for(config: &Config, data: &Data) -> Option<PathBuf> {
     Some(if config.pixels && finer.is_file() { finer } else { found })
 }
 
+/// The settings for the lock screen: its own panels, and no clock because it has one.
+pub fn for_lock_screen(config: &Config) -> Config {
+    let mut out = config.clone();
+    (out.on.show_system, out.on.show_weather) = (out.on.lock_system, out.on.lock_weather);
+    (out.on.show_clock, out.on.show_seconds, out.on.show_date) = (false, false, false);
+    out
+}
+
 impl Painter {
     pub fn new(size: Size) -> Self {
         Self {
@@ -99,6 +131,8 @@ impl Painter {
             wanted: String::new(),
             file: parse(""),
             accent: None,
+            desktop: None,
+            system_height: 0.0,
             world: None,
             world_key: String::new(),
             overlay_key: String::new(),
@@ -108,11 +142,12 @@ impl Painter {
 
     /// Look for the scene file again now and then, so that edits show up by themselves.
     fn find_scene(&mut self, config: &Config, data: &Data) {
-        let wanted = format!("{} {} {} {:?}", config.pixels, config.game_sync, config.scene, data.game.as_ref().map(|g| &g.appid));
+        let wanted = format!("{} {} {} {} {} {:?}", config.on.cosmic_look, config.cosmic_color, config.pixels, config.game_sync, config.scene, data.game.as_ref().map(|g| &g.appid));
         if wanted == self.wanted && self.looked.is_some_and(|at| at.elapsed() < Duration::from_secs(2)) {
             return;
         }
         (self.wanted, self.looked) = (wanted, Some(Instant::now()));
+        self.desktop = config.on.cosmic_look.then(|| Desktop::read(&config.cosmic_color));
         let source: Source = scene_for(config, data).map(|path| {
             let changed = fs::metadata(&path).and_then(|m| m.modified()).ok();
             (path, changed)
@@ -154,11 +189,13 @@ impl Painter {
             (self.world_key, fresh) = (key, true);
         }
         let second = (moving && on.show_seconds).then(|| now.second());
-        let key = format!("{} {} {second:?} {moving} {phase:?} {config:?} {:?}", data.version, now.minute(), self.accent);
+        let key = format!("{} {} {second:?} {moving} {phase:?} {config:?} {:?} {:?}", data.version, now.minute(), self.accent, self.desktop);
         let sheet = self.sheet.as_ref().unwrap();
         if key != self.overlay_key {
-            let facts = Facts { config, data, now, phase, season, sun, weather, accent: self.accent, moving };
-            gpu.set_overlay(sheet, &Overlay::draw(self.grid, &facts).map_err(|e| e.to_string())?);
+            let facts = Facts { config, data, now, phase, season, sun, weather, accent: self.accent, desktop: self.desktop, moving };
+            let overlay = Overlay::draw(self.grid, &facts).map_err(|e| e.to_string())?;
+            gpu.set_overlay(sheet, &overlay);
+            self.system_height = overlay.system_height;
             (self.overlay_key, fresh) = (key, true);
         }
         if !fresh && self.drawn_at == Some(t) {
@@ -166,7 +203,7 @@ impl Painter {
         }
         self.drawn_at = Some(t);
         self.world.as_ref().unwrap().frame(&mut self.canvas, t);
-        gpu.draw(sheet, &self.canvas, on.glow, on.vignette);
+        gpu.draw(sheet, &self.canvas, on.glow, on.vignette, self.desktop);
         Ok(true)
     }
 }
@@ -174,11 +211,21 @@ impl Painter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ascii_wallpaper_common::Switches;
 
-    /// Every switch must change the picture. The two for motion only change the frame rate.
+    /// The desktop and the lock screen have their own panels.
+    #[test]
+    fn lock_screen_panels() {
+        let mut config = Config::default();
+        config.on.lock_weather = true;
+        let on = for_lock_screen(&config).on;
+        assert_eq!((on.show_clock, on.show_seconds, on.show_date, on.show_system, on.show_weather), (false, false, false, false, true));
+        assert!(config.on.show_clock && config.on.show_system);
+    }
+
+    /// Every switch must change the picture. The two for motion only change the frame rate, and some are for the lock screen.
     #[test]
     fn every_switch_does_something() {
-        use ascii_wallpaper_common::Switches;
         use chrono::TimeZone;
         let Ok(gpu) = Gpu::new(crate::gpu::instance(), None) else {
             eprintln!("no graphics card here: not tested");
@@ -199,13 +246,25 @@ mod tests {
             gpu.read(painter.sheet.as_ref().unwrap()).unwrap()
         };
         let first = look(&usual);
-        for key in Switches::KEYS.iter().filter(|k| !k.starts_with("animate")) {
+        for key in Switches::KEYS.iter().filter(|k| !k.starts_with("animate") && !k.starts_with("lock_")) {
             let mut config = usual.clone();
             config.on.set(key, !config.on.get(key));
             assert!(look(&config) != first, "{key} changes nothing");
         }
         assert!(look(&Config { pixels: true, ..usual.clone() }) != first, "the style changes nothing");
+        let mut orange = Config { cosmic_color: "#ff5000".into(), ..usual.clone() };
+        orange.on.cosmic_look = true;
+        let violet = Config { cosmic_color: "#5000ff".into(), ..orange.clone() };
+        assert!(look(&orange) != look(&violet), "the colour changes nothing");
         assert!(look(&usual) == first, "the picture comes back");
+    }
+
+    #[test]
+    fn theme_colors() {
+        assert_eq!(first_color("(\n    base: \"#FF5000FF\",\n    component: (base: \"#201448FF\")"), Some([255.0, 80.0, 0.0]));
+        for broken in ["", "base: \"", "base: \"#12", "base: (red: 0.38)"] {
+            assert_eq!(first_color(broken), None);
+        }
     }
 
     /// What the running wallpaper must notice by itself: another scene, an edited file, a switch.

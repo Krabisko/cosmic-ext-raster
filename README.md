@@ -43,8 +43,8 @@ Open **ASCII Wallpaper** from the launcher.
 
 | Page | What is there |
 |---|---|
-| Scene | On/off, "Follow my games", choice of scene, ASCII or pixels, folder for your own scenes |
-| Clock and panels | Drag the clock in the picture, its size and position; seconds, date, panels, space for the dock |
+| Scene | On/off, "Follow my games", choice of scene, ASCII or pixels, hide or delete wallpapers, COSMIC look (panels like COSMIC windows, scene in your accent colour or another), the lock screen with its own choice of panels, folder for your own scenes |
+| Clock and panels | Drag the clock and both panels in the picture; clock size; seconds, date, panels, space for the dock |
 | Metrics | A switch for every row of the system panel |
 | Weather | Your city, and what the weather panel shows |
 | Effects | Day and night, weather, seasons, particles, glow, darker corners |

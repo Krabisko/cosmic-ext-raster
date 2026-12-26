@@ -1,5 +1,5 @@
-//! Where the clock is and how large, on a screen 1920 units wide. The wallpaper draws it there and
-//! the settings app lets people grab it there.
+//! Where the clock and the panels are and how large, on a screen 1920 units wide. The wallpaper draws it there and
+//! the settings app lets people grab them there.
 
 use crate::Config;
 
@@ -10,6 +10,8 @@ pub const SCREEN: f64 = 1920.0;
 /// Width of the panels, and their distance from the edge of the screen.
 pub const PANEL_WIDTH: f64 = 68.0 * TW;
 pub const PANEL_EDGE: f64 = 24.0;
+/// Free room beside a panel.
+const PANEL_ROOM: f64 = SCREEN - 2.0 * PANEL_EDGE - PANEL_WIDTH;
 /// Lines in the weather panel.
 pub const WEATHER_LINES: usize = 9;
 /// Room for the shadow around the clock.
@@ -68,10 +70,6 @@ impl ClockBox {
         let part = |at: f64, room: f64| if room > 0.0 { tenths((at - self.margin()) / room * 100.0) } else { 50.0 };
         (part(self.left, across), part(self.top, down))
     }
-
-    pub fn contains(&self, x: f64, y: f64) -> bool {
-        (self.left..=self.left + self.width).contains(&x) && (self.top..=self.top + self.height).contains(&y)
-    }
 }
 
 /// A percentage with one decimal: about 2 pixels on the screen.
@@ -83,6 +81,24 @@ impl Config {
     /// Lower edge of the panels. `logical_height` is the height of the screen as the desktop counts it.
     pub fn panel_bottom(&self, screen_height: f64, logical_height: f64) -> f64 {
         screen_height * (1.0 - self.bottom_margin as f64 / logical_height) - 8.0
+    }
+
+    /// Free room above a panel that stands at the bottom.
+    fn above_panel(&self, height: f64, screen_height: f64, logical_height: f64) -> f64 {
+        (self.panel_bottom(screen_height, logical_height) - height - PANEL_EDGE).max(0.0)
+    }
+
+    /// Upper left corner of a panel at `at` percent of the free room.
+    pub fn panel_corner(&self, at: (f64, f64), height: f64, screen_height: f64, logical_height: f64) -> (f64, f64) {
+        let up = self.above_panel(height, screen_height, logical_height) * (1.0 - at.1 / 100.0);
+        (PANEL_EDGE + PANEL_ROOM * at.0 / 100.0, self.panel_bottom(screen_height, logical_height) - height - up)
+    }
+
+    /// The other way round: percent for a corner, or as close as the screen allows.
+    pub fn panel_percent(&self, corner: (f64, f64), height: f64, screen_height: f64) -> (f64, f64) {
+        let above = self.above_panel(height, screen_height, screen_height);
+        let up = self.panel_bottom(screen_height, screen_height) - height - corner.1;
+        (tenths((corner.0 - PANEL_EDGE) / PANEL_ROOM * 100.0), if above > 0.0 { tenths((1.0 - up / above) * 100.0) } else { 100.0 })
     }
 
     pub fn clock_box(&self, screen_height: f64, logical_height: f64) -> ClockBox {
@@ -170,6 +186,22 @@ mod tests {
                 assert!(close(before, config.clock_box(HIGH, HIGH)), "{before:?} {:?}", config.clock_box(HIGH, HIGH));
             }
         }
+    }
+
+    #[test]
+    fn panels_go_where_they_are_moved() {
+        let config = Config::default();
+        let bottom = config.panel_bottom(HIGH, HIGH);
+        for height in [68.0, 153.0, 272.0] {
+            assert_eq!(config.panel_corner(config.system_at, height, HIGH, HIGH), (PANEL_EDGE, bottom - height));
+            assert_eq!(config.panel_corner(config.weather_at, height, HIGH, HIGH), (SCREEN - PANEL_EDGE - PANEL_WIDTH, bottom - height));
+            let (left, top) = config.panel_corner(config.panel_percent((700.0, 300.0), height, HIGH), height, HIGH, HIGH);
+            assert!((left - 700.0).abs() < 2.0 && (top - 300.0).abs() < 2.0, "{left} {top}");
+            assert_eq!(config.panel_percent((-900.0, 9000.0), height, HIGH), (0.0, 100.0));
+        }
+        // Higher than the screen: stays at the bottom.
+        assert_eq!(config.panel_percent((24.0, 0.0), 2000.0, HIGH), (0.0, 100.0));
+        assert_eq!(config.panel_corner((0.0, 0.0), 2000.0, HIGH, HIGH).1, bottom - 2000.0);
     }
 
     #[test]
