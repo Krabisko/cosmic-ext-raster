@@ -33,6 +33,7 @@ enum Page {
     Metrics,
     Weather,
     Effects,
+    MilkyWay,
     Motion,
 }
 
@@ -67,6 +68,12 @@ enum Message {
     City(String),
     CitySubmit,
     FpsPerformance(i64),
+    CursorStrength(i64),
+    ArmsStrength(i64),
+    FlareEvery(i64),
+    StarsStrength(i64),
+    DeepStrength(i64),
+    ShootEvery(i64),
     FpsBalanced(i64),
     Save(u64),
     Tick,
@@ -451,6 +458,52 @@ impl App {
         ]
     }
 
+    /// A switch and, while it is on, the slider that belongs to it.
+    fn tuned<'a>(&self, section: settings::Section<'a, Message>, (key, title, text): (&'static str, &'static str, &'static str), name: &'static str, control: Element<'a, Message>) -> settings::Section<'a, Message> {
+        let on = self.config.on.get(key);
+        let section = section.add(settings::item::builder(title).description(text).toggler(on, move |on| Message::Switch(key, on)));
+        if on { section.add(settings::item::builder(name).control(control)) } else { section }
+    }
+
+    fn milky_way_page(&self) -> Vec<Element<'_, Message>> {
+        let c = &self.config;
+        let percent = |value, message| slider(value, 10..=100, 5, message, " %");
+
+        let mut cursor = settings::section().title("Cursor");
+        cursor = self.tuned(cursor, ("animate_cursor", "Light under the cursor", "Stars and dust brighten softly"), "Light strength", percent(c.cursor_strength, Message::CursorStrength));
+        cursor = self.tuned(cursor, ("animate_stars", "Scatter the stars", "They snap back like magnets"), "Push strength", percent(c.stars_strength, Message::StarsStrength));
+        if c.on.animate_stars {
+            let (key, title, text) = ("animate_stars_recoil", "Recoil", "Stars bounce as they snap back");
+            cursor = cursor.add(settings::item::builder(title).description(text).toggler(c.on.get(key), move |on| Message::Switch(key, on)));
+        }
+
+        if c.on.animate_cursor {
+            let (key, title, text) = ("animate_cursor_reveal", "Reveal hidden stars", "The light finds faint stars");
+            cursor = cursor.add(settings::item::builder(title).description(text).toggler(c.on.get(key), move |on| Message::Switch(key, on)));
+        }
+
+        let mut galaxy = settings::section().title("Galaxy");
+        galaxy = self.tuned(galaxy, ("animate_arms", "Light along the arms", "A faint swell drifts outwards"), "Swell strength", percent(c.arms_strength, Message::ArmsStrength));
+        galaxy = self.tuned(galaxy, ("animate_flares", "Star flares", "Now and then a star flares up"), "Seconds between flares", slider(c.flare_every, 10..=300, 5, Message::FlareEvery, " s"));
+
+        let (key, title, text) = ("animate_variables", "Variable stars", "A few slowly brighten and dim");
+        galaxy = galaxy.add(settings::item::builder(title).description(text).toggler(c.on.get(key), move |on| Message::Switch(key, on)));
+        galaxy = galaxy.add(settings::item::builder("Seconds between shooting stars").control(slider(c.shoot_every, 10..=900, 10, Message::ShootEvery, " s")));
+
+        let events = self.section("Rare events", &[("animate_comet", "Comet", "Every few hours, for 20 minutes"), ("animate_supernova", "Supernova", "About once a day, fading over half an hour"), ("animate_lens", "Gravitational lens", "A passing mass bends the light")]);
+
+        let mut behind = vec![("deep_detail", "Fine detail", "Distant galaxies, star clusters, dust lanes, truer star colours"), ("deep_web", "Cosmic web", "Faint threads far away"), ("deep_nebula", "Nebulae", "Faint coloured clouds"), ("deep_dust", "Cosmic dust", "Specks and dark lanes")];
+        behind.push(("deep_second", "Second colour", "Nebulae and some dust in your theme's accent colour, with the COSMIC look"));
+        behind.push(("deep_apart", "Keep still under the cursor", "The cursor acts on the galaxy only"));
+        let background = self.section("Background", &behind);
+
+        let mut page = vec![cursor.into(), galaxy.into(), events, background];
+        if c.on.deep_web || c.on.deep_nebula || c.on.deep_dust {
+            page.push(settings::section().add(settings::item::builder("Background strength").control(percent(c.deep_strength, Message::DeepStrength))).into());
+        }
+        page
+    }
+
     fn motion_page(&self) -> Vec<Element<'_, Message>> {
         let c = &self.config;
         let profile = match self.status.profile.as_str() {
@@ -515,6 +568,7 @@ impl Application for App {
             (Page::Metrics, "Metrics", "utilities-system-monitor-symbolic"),
             (Page::Weather, "Weather", "weather-few-clouds-symbolic"),
             (Page::Effects, "Effects", "applications-graphics-symbolic"),
+            (Page::MilkyWay, "Milky Way", "starred-symbolic"),
             (Page::Motion, "Motion and power", "preferences-power-and-battery-symbolic"),
         ] {
             nav.insert().text(name).icon(icon::from_name(symbol)).data(page);
@@ -711,6 +765,30 @@ impl Application for App {
                 self.status.weather_error = None;
                 return self.changed();
             }
+            Message::CursorStrength(v) => {
+                self.config.cursor_strength = v;
+                return self.changed();
+            }
+            Message::ArmsStrength(v) => {
+                self.config.arms_strength = v;
+                return self.changed();
+            }
+            Message::ShootEvery(v) => {
+                self.config.shoot_every = v;
+                return self.changed();
+            }
+            Message::DeepStrength(v) => {
+                self.config.deep_strength = v;
+                return self.changed();
+            }
+            Message::StarsStrength(v) => {
+                self.config.stars_strength = v;
+                return self.changed();
+            }
+            Message::FlareEvery(v) => {
+                self.config.flare_every = v;
+                return self.changed();
+            }
             Message::FpsPerformance(v) => {
                 self.config.fps_performance = v;
                 return self.changed();
@@ -754,6 +832,7 @@ impl Application for App {
             Some(Page::Metrics) => ("Metrics", self.metrics_page()),
             Some(Page::Effects) => ("Effects", self.effects_page()),
             Some(Page::Weather) => ("Weather", self.weather_page()),
+            Some(Page::MilkyWay) => ("Milky Way", self.milky_way_page()),
             Some(Page::Motion) => ("Motion and power", self.motion_page()),
             _ => ("Scene", self.scene_page()),
         };

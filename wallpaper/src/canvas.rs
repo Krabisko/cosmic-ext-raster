@@ -1,5 +1,6 @@
 //! The grid of characters a frame is drawn on, and small number helpers.
 
+use crate::physics::Stars;
 use crate::scene::{COLS, Rgb};
 use std::ops::Range;
 
@@ -29,6 +30,16 @@ pub struct Canvas {
     /// Draw coloured squares, two per cell, instead of characters.
     pub pixels: bool,
     pub cells: Vec<Glyph>,
+    /// Stars the cursor has pushed out of place.
+    pub stars: Option<Stars>,
+    /// The clock on the wall, in seconds: rare events go by it.
+    pub clock: f64,
+    /// A rare event to show in any case, and how far along it is, 0..1.
+    pub force: Option<(usize, f32)>,
+    /// The cursor light: column, row and how bright; hidden stars show in it.
+    pub lamp: Option<[f32; 3]>,
+    /// A passing mass: column, row, size in columns and strength 0..1.
+    pub lens: [f32; 4],
 }
 
 /// Which halves of a cell a lone character fills as pixels, and how solidly.
@@ -58,7 +69,7 @@ pub const PLAIN: Ink = Ink { fill: 0.0, glow: 0.0, water: 0, body: BODY, text: f
 
 impl Canvas {
     pub fn new(rows: usize, cols: usize, pixels: bool) -> Self {
-        Self { rows, cols, pixels, cells: vec![Glyph::default(); rows * cols] }
+        Self { rows, cols, pixels, cells: vec![Glyph::default(); rows * cols], stars: None, clock: 0.0, force: None, lamp: None, lens: [0.0; 4] }
     }
 
     /// How much finer than the usual grid this one is.
@@ -103,6 +114,7 @@ impl Canvas {
             pair = pair.map(|rgb| rgb.map(|v| v.clamp(0.0, 255.0))); // moving light can be brighter than white
         }
         let Some(cell) = self.at(r, c) else { return };
+        cell.pad1 = 0.0;
         let rgb = match on {
             [true, false] => pair[0],
             [false, true] => pair[1],
@@ -123,6 +135,31 @@ impl Canvas {
         }
         if ink.glow != 0.0 {
             cell.light = add(cell.light, scale(rgb, ink.glow));
+        }
+    }
+
+    /// A soft light around one place. It multiplies, so that the dark sky stays dark.
+    /// With `behind` given, only what stands out against it is lit.
+    pub fn shine(&mut self, row: f32, col: f32, strength: f32, behind: Option<&Canvas>) {
+        let reach = 34.0 * self.fine() as f32;
+        // cells are twice as high as wide
+        let span = |at: f32, far: f32, end: usize| ((at - far).floor().max(0.0) as usize).min(end)..((at + far).ceil().max(0.0) as usize).min(end);
+        for r in span(row, reach / 2.0, self.rows) {
+            for c in span(col, reach, self.cols) {
+                let d2 = ((c as f32 + 0.5 - col).powi(2) + ((r as f32 + 0.5 - row) * 2.0).powi(2)) / (reach * reach);
+                if d2 >= 1.0 {
+                    continue;
+                }
+                let i = r * self.cols + c;
+                let front = behind.map_or(1.0, |b| {
+                    let sum = |x: &Glyph| x.top[0] + x.top[1] + x.top[2] + x.low[0] + x.low[1] + x.low[2];
+                    ((sum(&self.cells[i]) - sum(&b.cells[i])) / 90.0).clamp(0.0, 1.0)
+                });
+                let gain = 1.0 + strength * front * (1.0 - d2).powi(2);
+                let lit = |v: Rgb| v.map(|v| (v * gain).min(v.max(255.0)));
+                let cell = &mut self.cells[i];
+                (cell.fg, cell.top, cell.low, cell.light) = (lit(cell.fg), lit(cell.top), lit(cell.low), lit(cell.light));
+            }
         }
     }
 
@@ -217,6 +254,21 @@ mod tests {
         assert_eq!([0, 1, 2].map(|i| c.cells[i].ch as u8), [0, 0, b'A']);
         assert_eq!([c.cells[0].top, c.cells[1].top, c.cells[1].low].map(|v| v[0].floor()), [95.0, 0.0, 85.0]);
         assert_eq!(c.cells[2].low, [0.0; 3]);
+    }
+
+    #[test]
+    fn light_stays_in_its_reach() {
+        let mut c = Canvas::new(90, 320, false);
+        c.cells.iter_mut().for_each(|x| (x.fg, x.top) = ([200.0, 270.0, 0.0], [10.0; 3]));
+        let before = c.cells.clone();
+        let behind = c.clone();
+        c.shine(45.0, 160.0, 1.0, Some(&behind));
+        assert!(c.cells == before, "nothing stands out: nothing is lit");
+        c.shine(45.0, 160.0, 1.0, None);
+        let at = |r: usize, col: usize| c.cells[r * 320 + col];
+        assert!(at(45, 160).top[0] > 19.0 && at(45, 160).fg == [255.0, 270.0, 0.0]);
+        assert!(at(45, 120) == before[45 * 320 + 120] && at(20, 160) == before[20 * 320 + 160]);
+        c.shine(-500.0, 900.0, 1.0, None); // far outside: nothing happens
     }
 
     #[test]

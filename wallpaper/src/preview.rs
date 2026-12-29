@@ -6,6 +6,7 @@ use crate::painter::{Data, Painter, Size};
 use crate::steam::Game;
 use crate::times::Season;
 use crate::weather::{Place, Weather};
+use crate::world::{COMET, LENS, SUPERNOVA};
 use crate::worker::State;
 use ascii_wallpaper_common::Config;
 use chrono::{DateTime, Local, Timelike};
@@ -19,6 +20,8 @@ pub fn run(out: &str, args: &[String]) -> Result<(), String> {
     let (mut size, mut seconds, mut fps, mut crf, mut at) = ((1920, 1080), 6.0, 30.0, 21.0, 20.0);
     let (mut code, mut temp, mut wind) = (None, 8.0, 14.0);
     let mut sample = false;
+    let mut cursor: Option<[f32; 2]> = None;
+    let mut event: Option<usize> = None;
     let game = state.seen.map(|s| Game { appid: s.appid, name: s.name, running: false });
     let mut data = Data { game, weather: state.weather.filter(|w| w.place.query == config.city), profile: Some("performance".into()), ..Data::default() };
 
@@ -58,6 +61,20 @@ pub fn run(out: &str, args: &[String]) -> Result<(), String> {
             "--game" => data.game = Some(Game { appid: String::new(), name: value.clone(), running: true }),
             "--profile" => data.profile = Some(value.clone()),
             "--at" => at = number()?,
+            "--event" => {
+                let (kind, key) = match value.as_str() {
+                    "comet" => (COMET, "animate_comet"),
+                    "supernova" => (SUPERNOVA, "animate_supernova"),
+                    "lens" => (LENS, "animate_lens"),
+                    _ => return Err("--event: comet, supernova or lens".into()),
+                };
+                event = Some(kind);
+                config.on.set(key, true);
+            }
+            "--cursor" => {
+                let place = value.split_once(',').and_then(|(x, y)| Some([x.parse().ok()?, y.parse().ok()?]));
+                cursor = Some(place.ok_or("--cursor needs X,Y from 0 to 1, for example 0.5,0.45")?);
+            }
             "--seconds" => seconds = number()?,
             "--fps" => fps = number()?.clamp(1.0, 120.0),
             "--crf" => crf = number()?,
@@ -95,15 +112,28 @@ pub fn run(out: &str, args: &[String]) -> Result<(), String> {
     let size = Size { width: size.0, height: size.1, logical_height: size.1 };
     let gpu = Gpu::new(instance(), None)?;
     let mut painter = Painter::new(size);
+    // a picture shows the event at its height
+    painter.force = event.map(|k| (k, if k == SUPERNOVA { 0.17 } else { 0.5 }));
     // The first picture tells the size: it depends on the scene.
     painter.draw(&gpu, &config, &data, now, at, true)?;
     let size = painter.grid;
-    let mut frame = |data: &Data, now: DateTime<Local>, t: f64| -> Result<Vec<u8>, String> {
+    if let (Some([x, y]), false) = (cursor, out.ends_with(".mp4")) {
+        // one second of swiping that ends at the cursor, so that the picture shows its wake
+        for i in 0..=30 {
+            let t = at - 1.0 + i as f64 / 30.0;
+            painter.cursor = Some([x - 0.3 * (1.0 - i as f32 / 30.0), y]);
+            painter.draw(&gpu, &config, &data, now, t, true)?;
+        }
+    }
+    let mut frame = |data: &Data, now: DateTime<Local>, t: f64, mouse: Option<[f32; 2]>, force: Option<(usize, f32)>| -> Result<Vec<u8>, String> {
+        painter.cursor = mouse;
+        painter.force = force;
         painter.draw(&gpu, &config, data, now, t, true)?;
         gpu.read(painter.sheet.as_ref().unwrap())
     };
     if !out.ends_with(".mp4") {
-        let pixels = frame(&data, now, at)?;
+        // the cursor stays where the swipe ended
+        let pixels = frame(&data, now, at, cursor, event.map(|k| (k, if k == SUPERNOVA { 0.17 } else { 0.5 })))?;
         let stride = size.width as i32 * 4;
         let picture = cairo::ImageSurface::create_for_data(pixels, cairo::Format::Rgb24, size.width as i32, size.height as i32, stride);
         let mut file = std::fs::File::create(out).map_err(|e| format!("{out}: {e}"))?;
@@ -124,7 +154,14 @@ pub fn run(out: &str, args: &[String]) -> Result<(), String> {
             data.metrics = Some(made_up(at + passed));
             data.version += 1;
         }
-        let pixels = frame(&data, now + chrono::Duration::milliseconds((passed * 1000.0) as i64), at + passed)?;
+        // circles around the given place, then rests elsewhere so that the disc can settle
+        let mouse = cursor.filter(|_| passed < seconds * 0.6).map(|[x, y]| {
+            let turn = passed as f32 * 2.5;
+            [x + 0.12 * turn.cos(), y + 0.14 * turn.sin()]
+        });
+        // a clip shows the whole event, squeezed into its length
+        let force = event.map(|k| (k, (passed / seconds) as f32));
+        let pixels = frame(&data, now + chrono::Duration::milliseconds((passed * 1000.0) as i64), at + passed, mouse, force)?;
         pipe.write_all(&pixels).map_err(|e| format!("ffmpeg: {e}"))?;
     }
     drop(pipe);

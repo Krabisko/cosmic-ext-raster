@@ -20,14 +20,19 @@ use smithay_client_toolkit::{
         wlr_layer::{Anchor, KeyboardInteractivity, Layer, LayerShell, LayerShellHandler, LayerSurface, LayerSurfaceConfigure, SurfaceKind},
     },
 };
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::ptr::NonNull;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use wayland_client::{
     Connection, Dispatch, Proxy, QueueHandle,
+    WEnum,
     globals::registry_queue_init,
-    protocol::{wl_output::{Transform, WlOutput}, wl_surface::WlSurface},
+    protocol::{wl_output::{Transform, WlOutput}, wl_pointer::WlPointer, wl_seat::{self, WlSeat}, wl_surface::WlSurface},
+};
+use wayland_protocols::ext::{
+    image_capture_source::v1::client::{ext_image_capture_source_v1::ExtImageCaptureSourceV1, ext_output_image_capture_source_manager_v1::ExtOutputImageCaptureSourceManagerV1},
+    image_copy_capture::v1::client::{ext_image_copy_capture_cursor_session_v1::{self, ExtImageCopyCaptureCursorSessionV1}, ext_image_copy_capture_manager_v1::ExtImageCopyCaptureManagerV1},
 };
 use wayland_protocols::wp::{
     fractional_scale::v1::client::{wp_fractional_scale_manager_v1::WpFractionalScaleManagerV1, wp_fractional_scale_v1::{self, WpFractionalScaleV1}},
@@ -103,6 +108,40 @@ struct Picture {
     drawn: u64,
 }
 
+/// Follows the cursor on one monitor. The desktop icons lie above the wallpaper and take all pointer
+/// events, so the compositor is asked where the cursor is, as screen recorders do. No picture is taken.
+struct Watch {
+    output: WlOutput,
+    source: ExtImageCaptureSourceV1,
+    session: ExtImageCopyCaptureCursorSessionV1,
+    /// In pixels of the monitor's mode; none while the cursor is elsewhere.
+    at: Option<(i32, i32)>,
+}
+
+impl Drop for Watch {
+    fn drop(&mut self) {
+        self.session.destroy();
+        self.source.destroy();
+    }
+}
+
+/// A place in the mode's pixels, as 0..1 of the screen the way it stands.
+fn upright(u: f32, v: f32, transform: Transform) -> [f32; 2] {
+    match transform {
+        Transform::_90 => [v, 1.0 - u],
+        Transform::_180 => [1.0 - u, 1.0 - v],
+        Transform::_270 => [1.0 - v, u],
+        Transform::Flipped => [1.0 - u, v],
+        Transform::Flipped90 => [v, u],
+        Transform::Flipped180 => [u, 1.0 - v],
+        Transform::Flipped270 => [1.0 - v, 1.0 - u],
+        _ => [u, v],
+    }
+}
+
+/// Which picture a window shows: size, lock screen, and the monitor if it has its own cursor.
+type Key = (Size, bool, Option<u32>);
+
 struct App {
     handle: QueueHandle<App>,
     registry: RegistryState,
@@ -122,8 +161,12 @@ struct App {
     gpu: Option<Gpu>,
     /// One per colour format; monitors may differ.
     show: HashMap<wgpu::TextureFormat, wgpu::RenderPipeline>,
-    /// By size, and whether it is for the lock screen.
-    pictures: HashMap<(Size, bool), Picture>,
+    pictures: HashMap<Key, Picture>,
+    pointer: Option<WlPointer>,
+    /// Both only where the cursor can be followed.
+    sources: Option<ExtOutputImageCaptureSourceManagerV1>,
+    captures: Option<ExtImageCopyCaptureManagerV1>,
+    watches: Vec<Watch>,
     config: Config,
     data: Arc<Data>,
     /// Time of the animation; stops while motion is paused.
@@ -139,6 +182,8 @@ pub fn run() -> Result<(), String> {
     let (globals, queue) = registry_queue_init::<App>(&connection).map_err(|e| e.to_string())?;
     let handle = queue.handle();
     let layers = LayerShell::bind(&globals, &handle).map_err(|_| "this desktop has no wlr-layer-shell, which a wallpaper needs")?;
+    // Only to learn whether there is a pointer; the wallpaper itself never gets its events.
+    let _seat: Option<WlSeat> = globals.bind(&handle, 1..=5, ()).ok();
     let mut app = App {
         registry: RegistryState::new(&globals),
         outputs: OutputState::new(&globals, &handle),
@@ -155,6 +200,10 @@ pub fn run() -> Result<(), String> {
         gpu: None,
         show: HashMap::new(),
         pictures: HashMap::new(),
+        pointer: None,
+        sources: globals.bind(&handle, 1..=1, ()).ok(),
+        captures: globals.bind(&handle, 1..=1, ()).ok(),
+        watches: vec![],
         config: Config::load().unwrap_or_default(),
         data: Arc::default(),
         t: 0.0,
@@ -287,6 +336,33 @@ impl App {
         self.windows.iter_mut().chain(&mut self.retired).find(|w| w.layer.wl_surface() == surface)
     }
 
+    /// Follow the cursor on every monitor while that is wanted.
+    fn watch_cursors(&mut self) {
+        let (true, Some(pointer), Some(sources), Some(captures)) = (self.config.on.animate_cursor || self.config.on.animate_stars, &self.pointer, &self.sources, &self.captures) else {
+            self.watches.clear();
+            return;
+        };
+        for output in self.outputs.outputs() {
+            if !self.watches.iter().any(|w| w.output == output) {
+                let source = sources.create_source(&output, &self.handle, ());
+                let session = captures.create_pointer_cursor_session(&source, pointer, &self.handle, output.clone());
+                self.watches.push(Watch { output, source, session, at: None });
+            }
+        }
+    }
+
+    fn cursor(&self, output: &WlOutput) -> Option<[f32; 2]> {
+        let (x, y) = self.watches.iter().find(|w| w.output == *output)?.at?;
+        let info = self.outputs.info(output)?;
+        let (w, h) = info.modes.iter().find(|m| m.current)?.dimensions;
+        (w > 0 && h > 0).then(|| upright(x as f32 / w as f32, y as f32 / h as f32, info.transform))
+    }
+
+    fn key(&self, window: &Window) -> Key {
+        let own = !window.lock && self.watches.iter().any(|w| w.output == window.output);
+        (window.size(), window.lock, own.then(|| window.output.id().protocol_id()))
+    }
+
     /// Draw what is due and show it on every monitor that can take it.
     fn frame(&mut self, moving: bool) -> Result<(), String> {
         let started = Instant::now();
@@ -295,16 +371,21 @@ impl App {
             self.t += (started - self.last).as_secs_f64().min(0.2);
         }
         self.last = started;
-        let mut sizes = HashSet::new();
+        self.watch_cursors();
+        let mut wanted = HashMap::new();
         // Decided once: waiting times go on while drawing.
         let free: Vec<usize> = (0..self.windows.len()).filter(|i| self.windows[*i].free()).collect();
         for &i in &free {
             self.prepare(i)?;
-            sizes.insert((self.windows[i].size(), self.windows[i].lock));
+            let window = &self.windows[i];
+            wanted.insert(self.key(window), self.cursor(&window.output));
         }
+        let keys: Vec<Key> = self.windows.iter().map(|w| self.key(w)).collect();
         let Some(gpu) = &self.gpu else { return Ok(()) };
-        for (size, lock) in sizes {
-            let picture = self.pictures.entry((size, lock)).or_insert_with(|| Picture { painter: Painter::new(size), drawn: 0 });
+        for (key, cursor) in wanted {
+            let (size, lock) = (key.0, key.1);
+            let picture = self.pictures.entry(key).or_insert_with(|| Picture { painter: Painter::new(size), drawn: 0 });
+            picture.painter.cursor = cursor;
             let config = if lock { &for_lock_screen(&self.config) } else { &self.config };
             if picture.painter.draw(gpu, config, &self.data, chrono::Local::now(), self.t, moving)? {
                 picture.drawn += 1;
@@ -313,7 +394,7 @@ impl App {
         for i in free {
             let window = &mut self.windows[i];
             let size = window.size();
-            let picture = &self.pictures[&(size, window.lock)];
+            let picture = &self.pictures[&keys[i]];
             if window.shown == Some((size, picture.drawn)) {
                 continue;
             }
@@ -344,7 +425,7 @@ impl App {
         if replaced || self.retired_at.elapsed() > Duration::from_secs(5) {
             self.retired.clear();
         }
-        self.pictures.retain(|key, _| self.windows.iter().any(|w| (w.size(), w.lock) == *key));
+        self.pictures.retain(|key, _| keys.contains(key));
         Ok(())
     }
 
@@ -481,6 +562,7 @@ impl OutputHandler for App {
     }
 
     fn output_destroyed(&mut self, _: &Connection, _: &QueueHandle<Self>, output: WlOutput) {
+        self.watches.retain(|w| w.output != output);
         self.windows.retain(|w| w.output != output);
         self.retired.retain(|w| w.output != output);
     }
@@ -496,7 +578,38 @@ impl Dispatch<WpFractionalScaleV1, WlSurface> for App {
     }
 }
 
-/// These have no events.
+impl Dispatch<WlSeat, ()> for App {
+    fn event(app: &mut Self, seat: &WlSeat, event: wl_seat::Event, _: &(), _: &Connection, handle: &QueueHandle<Self>) {
+        if let wl_seat::Event::Capabilities { capabilities: WEnum::Value(has) } = event {
+            if !has.contains(wl_seat::Capability::Pointer) {
+                (app.pointer, app.watches) = (None, vec![]);
+            } else if app.pointer.is_none() {
+                app.pointer = Some(seat.get_pointer(handle, ()));
+            }
+        }
+    }
+}
+
+impl Dispatch<ExtImageCopyCaptureCursorSessionV1, WlOutput> for App {
+    fn event(app: &mut Self, _: &ExtImageCopyCaptureCursorSessionV1, event: ext_image_copy_capture_cursor_session_v1::Event, output: &WlOutput, _: &Connection, _: &QueueHandle<Self>) {
+        use ext_image_copy_capture_cursor_session_v1::Event;
+        if let Some(watch) = app.watches.iter_mut().find(|w| w.output == *output) {
+            // Only remembered: the next frame picks it up, however fast the mouse reports.
+            match event {
+                Event::Position { x, y } => watch.at = Some((x, y)),
+                Event::Leave => watch.at = None,
+                _ => {}
+            }
+        }
+    }
+}
+
+/// The wallpaper's input region is empty, so nothing arrives here.
+impl Dispatch<WlPointer, ()> for App {
+    fn event(_: &mut Self, _: &WlPointer, _: <WlPointer as Proxy>::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
+}
+
+/// These have no events that matter.
 macro_rules! silent {
     ($($kind:ty),*) => {$(
         impl Dispatch<$kind, ()> for App {
@@ -504,7 +617,7 @@ macro_rules! silent {
         }
     )*};
 }
-silent!(WpViewporter, WpViewport, WpFractionalScaleManagerV1, CosmicSessionLockLayerManagerV1);
+silent!(WpViewporter, WpViewport, WpFractionalScaleManagerV1, CosmicSessionLockLayerManagerV1, ExtOutputImageCaptureSourceManagerV1, ExtImageCaptureSourceV1, ExtImageCopyCaptureManagerV1);
 
 delegate_compositor!(App);
 delegate_output!(App);
@@ -516,4 +629,28 @@ impl ProvidesRegistryState for App {
         &mut self.registry
     }
     registry_handlers![OutputState];
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The reverse of how the compositor turns a place into the mode's pixels.
+    #[test]
+    fn turned_monitors() {
+        let (x, y) = (0.2, 0.7);
+        for (turn, (u, v)) in [
+            (Transform::Normal, (x, y)),
+            (Transform::_90, (1.0 - y, x)),
+            (Transform::_180, (1.0 - x, 1.0 - y)),
+            (Transform::_270, (y, 1.0 - x)),
+            (Transform::Flipped, (1.0 - x, y)),
+            (Transform::Flipped90, (y, x)),
+            (Transform::Flipped180, (x, 1.0 - y)),
+            (Transform::Flipped270, (1.0 - y, 1.0 - x)),
+        ] {
+            let got = upright(u, v, turn);
+            assert!((got[0] - x).abs() < 1e-6 && (got[1] - y).abs() < 1e-6, "{turn:?} {got:?}");
+        }
+    }
 }

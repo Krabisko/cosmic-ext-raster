@@ -14,6 +14,8 @@ struct Shape {
     fine: f32,     // how much finer than 320 columns: light must reach as far
     accent: vec4f, // colours of the desktop; a = 0: leave the scene as it is
     base: vec4f,
+    second: vec4f, // for the places a cell marks as warm
+    lens: vec4f,   // x, y, size in pixels, strength
 }
 
 @group(0) @binding(0) var<uniform> shape: Shape;
@@ -85,8 +87,20 @@ fn light_at(r: i32, c: i32) -> vec3f {
 
 @fragment
 fn picture(@builtin(position) at: vec4f) -> @location(0) vec4f {
-    let x = u32(at.x);
-    let y = u32(at.y);
+    // a passing mass bends what is behind it
+    var seen = at.xy;
+    var gain = 0.0;
+    if shape.lens.w > 0.0 {
+        let d = at.xy - shape.lens.xy;
+        let e2 = shape.lens.z * shape.lens.z;
+        let d2 = dot(d, d);
+        let fade = max(1.0 - d2 / (16.0 * e2), 0.0);
+        let k = fade * fade * shape.lens.w;
+        seen = clamp(at.xy - d * k * e2 / max(d2, 0.3 * e2), vec2f(0), vec2f(f32(shape.cols * shape.cw) - 1.0, f32(shape.height) - 1.0));
+        gain = 0.6 * k * exp(-d2 / (2.0 * e2));
+    }
+    let x = u32(seen.x);
+    let y = u32(seen.y);
     let py = y + shape.skip;
     let r = py / shape.ch;
     let c = x / shape.cw;
@@ -104,18 +118,21 @@ fn picture(@builtin(position) at: vec4f) -> @location(0) vec4f {
     let lr = i32(low.y);
     let l = mix(mix(light_at(lr, lc), light_at(lr, lc + 1), part.x), mix(light_at(lr + 1, lc), light_at(lr + 1, lc + 1), part.x), part.y);
     v += l * (1 - v / 255);
+    v += v * gain;
 
     // Dark parts take the desktop's background, middle ones its accent; the brightest stay white.
     let bright = clamp(dot(v, vec3f(0.3, 0.5, 0.2)) / 255, 0.0, 1.0);
-    let graded = mix(mix(shape.base.rgb, shape.accent.rgb, min(bright * 2, 1.0)), vec3f(255), max(bright * 2 - 1, 0.0));
-    v = mix(v, graded, 0.6 * shape.accent.a);
+    let graded = mix(mix(shape.base.rgb, mix(shape.accent.rgb, shape.second.rgb, cell.pad0), min(bright * 2, 1.0)), vec3f(255), max(bright * 2 - 1, 0.0));
+    // stars with a colour of their own keep it
+    let own = cell.pad1 * select(ink, 1.0, cell.ch == 0.0);
+    v = mix(v, graded, (0.6 + 0.25 * cell.pad0) * shape.accent.a * (1.0 - own));
 
     let dx = 2 * f32(c) / f32(shape.cols) - 1;
     let dy = 2 * f32(y) / f32(shape.height) - 1;
     let e = dx * dx * 0.55 + dy * dy * 0.45;
     v = clamp(v * (1 - 0.34 * e * e * shape.vignette), vec3f(0), vec3f(255)) / 255;
 
-    let over = textureLoad(panels, vec2u(x, y), 0);
+    let over = textureLoad(panels, vec2u(at.xy), 0);
     return vec4f(over.rgb + v * (1 - over.a), 1);
 }
 

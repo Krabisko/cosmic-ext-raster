@@ -6,12 +6,15 @@
 //! `sky` is behind everything, `layers` draws the scene file, `seasons` dresses it,
 //! `particles` and `weather` go on top.
 
+mod deep;
+mod extras;
 mod layers;
 mod particles;
 mod seasons;
 mod sky;
 mod weather;
 
+pub use extras::{COMET, Extras, LENS, SUPERNOVA};
 pub use sky::tone;
 
 use crate::canvas::{Canvas, Dice, mix, scale, times};
@@ -41,6 +44,15 @@ pub struct Conditions {
     pub seasons: bool,
     pub particles: bool,
     pub pixels: bool,
+    /// Light drifting along the arms of a turning disc, 0 = none.
+    pub arms: f32,
+    /// Seconds from one star flare to the next, 0 = none.
+    pub flares: f64,
+    /// Strength of the web, the nebulae and the dust behind a turning disc, 0 = none.
+    pub deep: [f32; 3],
+    /// Two layers: the cursor acts on the disc only, not on what is behind it.
+    pub apart: bool,
+    pub extra: Extras,
 }
 
 /// One scene under given conditions. `frame(canvas, t)` draws it at time t.
@@ -60,6 +72,11 @@ pub struct World {
     tint: Rgb,
     lamps: f32,
     foliage: bool,
+    arms: f32,
+    flares: f64,
+    apart: bool,
+    /// Only a scene with a turning disc gets these.
+    extra: Extras,
     layers: Vec<Layer>,
     still: Canvas,
     stars: Vec<Star>,
@@ -111,6 +128,10 @@ impl World {
             tint,
             lamps: tone.lamps,
             foliage: false,
+            arms: now.arms,
+            flares: now.flares,
+            apart: now.apart && file.layers.iter().any(|l| l.kind == Kind::Spin),
+            extra: if file.layers.iter().any(|l| l.kind == Kind::Spin) { now.extra } else { Extras::default() },
             layers: vec![],
             still: Canvas::new(rows, cols, now.pixels),
             stars: vec![],
@@ -169,6 +190,12 @@ impl World {
                             layer.picture[(row * layer.w + a.c - layer.c0) as usize] = a.rgb[half];
                         }
                     }
+                    if now.extra.detail {
+                        layers::dust_lanes(&mut layer);
+                    }
+                    if now.arms > 0.0 {
+                        layer.wave = layers::arm_wave(&layer);
+                    }
                 }
                 world.foliage |= layer.is("foliage", "leaf");
                 world.dress(&mut layer, ground, share, i as u64);
@@ -189,6 +216,14 @@ impl World {
         while world.layers.first().is_some_and(|l| l.kind == Kind::Static && l.get("n").is_none()) {
             let layer = world.layers.remove(0);
             world.scene_layer(&mut still, &layer, 0.0);
+        }
+        if file.layers.iter().any(|l| l.kind == Kind::Spin) {
+            if now.deep != [0.0; 3] {
+                deep::paint(&mut still, now.deep);
+            }
+            if now.extra.detail {
+                deep::far_things(&mut still);
+            }
         }
         world.still = still;
 
@@ -211,9 +246,13 @@ impl World {
                 c: (dice.whole(0..COLS as i32) as f64 * fine) as i32,
                 ch: *dice.pick(b"......''+*"),
                 offset: dice.unit() as f64 * 40.0,
+                own: 0.0,
                 rgb: *dice.pick(&[[205.0, 220.0, 255.0], [255.0; 3], [255.0, 225.0, 190.0], [170.0, 200.0, 255.0]]),
             })
             .collect();
+        if world.extra.detail {
+            world.stars.iter_mut().enumerate().for_each(|(n, star)| star.colour(n));
+        }
         if sky {
             if file.head("moons") != "own" {
                 world.make_disc(now, clear);
@@ -236,8 +275,15 @@ impl World {
 
     // -- one frame --
 
+    /// The background on its own, if the cursor is to leave it alone.
+    pub fn behind(&self) -> Option<&Canvas> {
+        self.apart.then_some(&self.still)
+    }
+
     pub fn frame(&self, canvas: &mut Canvas, t: f64) {
         canvas.copy_from(&self.still);
+        self.lens(canvas);
+        self.comet(canvas);
         for layer in &self.layers {
             if layer.kind == Kind::Sky { self.sky_layer(canvas, t) } else { self.scene_layer(canvas, layer, t) }
         }
@@ -281,7 +327,7 @@ mod tests {
     fn conditions(phase: Phase, season: Season, code: i64, wind: f64) -> Conditions {
         let weather = Weather { code, wind, temp: 8.0, ..Weather::default() };
         let day = NaiveDate::from_ymd_opt(2026, 10, 12).unwrap();
-        Conditions { phase, season, weather: Some(weather), day, hour: 12.0, sun: (7.0, 18.0), seasons: true, particles: true, pixels: false }
+        Conditions { phase, season, weather: Some(weather), day, hour: 12.0, sun: (7.0, 18.0), seasons: true, particles: true, pixels: false, arms: 0.0, flares: 0.0, deep: [0.0; 3], apart: false, extra: Extras::default() }
     }
 
     fn usual() -> Conditions {

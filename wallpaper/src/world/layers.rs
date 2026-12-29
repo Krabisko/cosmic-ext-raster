@@ -11,7 +11,68 @@ pub(super) fn wrap(v: f64, n: i32) -> i32 {
     (v.rem_euclid(n as f64) as i32).min(n - 1)
 }
 
+/// Seconds the light takes from one crest to the next, and a flare from start to end.
+const ARM_PERIOD: f64 = 24.0;
+const FLARE_TIME: f64 = 8.0;
+
+/// For each place of a disc's picture: sine and cosine of where it is in the wave, fading out
+/// towards the core. The painted arms follow `angle = 2.99 ln r`, so the wave runs outwards along them.
+pub(super) fn arm_wave(a: &Layer) -> Vec<[f32; 2]> {
+    let squash = a.or("squash", 1.0).clamp(0.02, 50.0);
+    let (ts, tc) = a.or("tilt", 0.0).to_radians().sin_cos();
+    let (mx, my) = (a.w as f32 / 2.0, a.h as f32);
+    let place = |i: i32| {
+        let (x, y) = ((i % a.w) as f32 + 0.5 - mx, (i / a.w) as f32 + 0.5 - my);
+        let (x, y) = (x * tc + y * ts, (y * tc - x * ts) / squash);
+        let far = x.hypot(y) / mx;
+        let (sin, cos) = (y.atan2(x) + 3.0 * far.max(0.05).ln()).sin_cos();
+        let fade = ((far - 0.15) / 0.2).clamp(0.0, 1.0);
+        [sin * fade, cos * fade]
+    };
+    (0..a.w * a.h * 2).map(place).collect()
+}
+
+/// Dark lanes along the inner edges of the painted arms: dimmed and reddened where the picture
+/// gets brighter further out. Painted into the picture, so that they turn with it.
+pub(super) fn dust_lanes(a: &mut Layer) {
+    let (w, h) = (a.w, a.h * 2);
+    let original = a.picture.clone();
+    let (mx, my) = (w as f32 / 2.0, a.h as f32);
+    let squash = a.or("squash", 1.0).clamp(0.02, 50.0);
+    let (ts, tc) = a.or("tilt", 0.0).to_radians().sin_cos();
+    let light = |x: f32, y: f32| {
+        let (x, y) = ((x as i32).clamp(0, w - 1), (y as i32).clamp(0, h - 1));
+        let v = original[(y * w + x) as usize];
+        v[0] * 0.3 + v[1] * 0.55 + v[2] * 0.15
+    };
+    for (i, v) in a.picture.iter_mut().enumerate() {
+        let (x, y) = ((i as i32 % w) as f32 + 0.5 - mx, (i as i32 / w) as f32 + 0.5 - my);
+        let far = (x * tc + y * ts).hypot((y * tc - x * ts) / squash) / mx;
+        if far < 0.2 {
+            continue; // the core stays as it is
+        }
+        let rise = light(mx + x * 1.07, my + y * 1.07) - light(mx + x * 0.99, my + y * 0.99);
+        let broken = ((super::deep::noise(x / 9.0, y / 5.0, 131) - 0.35) * 3.0).clamp(0.0, 1.0);
+        let lane = (rise / 22.0).clamp(0.0, 1.0) * broken * ((far - 0.2) * 5.0).min(1.0);
+        *v = [v[0] * (1.0 - 0.35 * lane), v[1] * (1.0 - 0.55 * lane), v[2] * (1.0 - 0.6 * lane)];
+    }
+}
+
 impl World {
+    /// The star that flares at time `t`, and how brightly, 0..1. The same time gives the same star.
+    fn flare(&self, t: f64) -> Option<(&Layer, &Cell, f32)> {
+        if self.flares <= 0.0 {
+            return None;
+        }
+        let into = t.rem_euclid(self.flares) as f32;
+        if into >= FLARE_TIME as f32 {
+            return None;
+        }
+        let (a, cell) = self.bright_star((t / self.flares).floor() as i64 as u64)?;
+        let light = if into < 1.5 { (into / 1.5 * std::f32::consts::FRAC_PI_2).sin() } else { ((FLARE_TIME as f32 - into) / 6.5).powi(2) };
+        Some((a, cell, light))
+    }
+
     pub(super) fn scene_layer(&self, canvas: &mut Canvas, a: &Layer, t: f64) {
         let num = |key: &str, usual: f64| a.get(key).map_or(usual, f64::from);
         // Usual distances grow with the grid; those in the file are meant for its own.
@@ -190,14 +251,53 @@ impl World {
         let cy = 2.0 * a.get("cy").map_or(a.r0 as f64 + a.h as f64 / 2.0, |v| v as f64 + above);
         let glow = a.or("glow", 0.0);
         if a.picture.is_empty() {
-            for x in &a.cells {
+            let place = |x: &Cell| {
                 let half = if x.on[0] { 0.0 } else { 1.0 };
                 let (px, py) = turned((x.c - a.c0) as f64 + 0.5 - mx, ((x.r - a.r0) * 2) as f64 + half + 0.5 - my, s);
-                let (px, py) = ((cx + px).floor() as i32, (cy + py).floor() as i32);
+                ((cx + px).floor() as i32, (cy + py).floor() as i32)
+            };
+            let id = self.layers.iter().position(|l| std::ptr::eq(l, a)).unwrap_or(0);
+            let mut moved = canvas.stars.take();
+            for (n, x) in a.cells.iter().enumerate() {
+                let (px, py) = place(x);
+                let [dx, dy] = moved.as_mut().map_or([0.0; 2], |m| m.moved(id, a.cells.len(), n, [px as f32, py as f32]));
+                let (px, py) = (px + dx.round() as i32, py + dy.round() as i32);
+                let lit = crate::physics::lit([dx, dy]);
                 let twinkle = 0.8 + 0.2 * (t * 1.7 + x.c as f64 * 2.3 + x.r as f64).sin();
-                let rgb = scale(x.rgb[usize::from(!x.on[0])], twinkle as f32);
-                canvas.put(py.div_euclid(2), px, if py.rem_euclid(2) == 0 { b'\'' } else { b'.' }, rgb, Ink { glow, ..PLAIN });
+                let rgb = scale(x.rgb[usize::from(!x.on[0])], twinkle as f32 * lit);
+                canvas.put(py.div_euclid(2), px, if py.rem_euclid(2) == 0 { b'\'' } else { b'.' }, rgb, Ink { glow: glow * lit, ..PLAIN });
             }
+            if let Some((_, star, rgb, light)) = self.supernova(canvas).filter(|s| std::ptr::eq(s.0, a)) {
+                let (px, py) = place(star);
+                let r = py.div_euclid(2);
+                // a soft ball of light that grows with it
+                for (dr, dc, ch, part) in [(0, 0, b'@', 1.0), (0, -1, b'*', 0.7), (0, 1, b'*', 0.7), (0, -2, b'-', 0.45), (0, 2, b'-', 0.45), (0, -3, b'.', 0.2), (0, 3, b'.', 0.2), (-1, 0, b'|', 0.5), (1, 0, b'|', 0.5), (-1, -1, b'\'', 0.3), (-1, 1, b'\'', 0.3), (1, -1, b'.', 0.3), (1, 1, b'.', 0.3)] {
+                    let part = part * light;
+                    let lit = rgb.map(|v| v * part);
+                    if canvas.at(r + dr, px + dc).is_some_and(|x| lit[1] > x.fg[1].max(x.low[1]) * 0.7) {
+                        canvas.put(r + dr, px + dc, ch, lit, Ink { glow: 3.0 * part, ..PLAIN });
+                        if let Some(cell) = canvas.at(r + dr, px + dc) {
+                            cell.pad1 = 1.0;
+                        }
+                    }
+                }
+            }
+            if let Some((_, star, light)) = self.flare(t).filter(|f| std::ptr::eq(f.0, a)) {
+                let n = a.cells.iter().position(|x| std::ptr::eq(x, star)).unwrap_or(0);
+                let ((px, py), [dx, dy]) = (place(star), moved.as_ref().map_or([0.0; 2], |m| m.at(id, n)));
+                let (px, py) = (px + dx.round() as i32, py + dy.round() as i32);
+                let (r, rgb) = (py.div_euclid(2), star.rgb[usize::from(!star.on[0])]);
+                // a small cross, dimmer outwards
+                for (dr, dc, ch, part) in [(0, 0, b'+', 1.0), (0, -1, b'-', 0.55), (0, 1, b'-', 0.55), (0, -2, b'.', 0.25), (0, 2, b'.', 0.25), (-1, 0, b'\'', 0.4), (1, 0, b'\'', 0.4)] {
+                    let part = part * light;
+                    let lit = mix(rgb, [255.0; 3], 0.6).map(|v| v * part);
+                    let brighter = canvas.at(r + dr, px + dc).is_some_and(|x| lit[1] > x.fg[1].max(x.low[1]));
+                    if brighter {
+                        canvas.put(r + dr, px + dc, ch, lit, Ink { glow: 2.0 * part, ..PLAIN });
+                    }
+                }
+            }
+            canvas.stars = moved;
             return;
         }
         // The way back is the same for every step, so it only has to be worked out once.
@@ -208,6 +308,11 @@ impl World {
         };
         let body = if canvas.pixels { 0.95 } else { BODY };
         let cols = canvas.cols;
+        let (swell_s, swell_c) = (TAU * t / ARM_PERIOD).sin_cos();
+        let swell = [(self.arms as f64 * swell_c) as f32, (self.arms as f64 * swell_s) as f32];
+        // with the cursor at work, a third of the disc's characters are loose grains
+        let mut loose = Vec::new();
+        let scattering = canvas.stars.is_some();
         for (i, cell) in canvas.cells.iter_mut().enumerate() {
             let (dx, dy) = ((i % cols) as f64 + 0.5 - cx, (i / cols * 2) as f64 + 0.5 - cy);
             let mut both = [[0.0f32; 3]; 2];
@@ -220,21 +325,82 @@ impl World {
                 let (x0, y0) = (x.floor(), y.floor());
                 let (fx, fy, x0, y0) = ((x - x0) as f32, (y - y0) as f32, x0 as i32, y0 as i32);
                 *out = mix(mix(light(x0, y0), light(x0 + 1, y0), fx), mix(light(x0, y0 + 1), light(x0 + 1, y0 + 1), fx), fy);
+                if !a.wave.is_empty() {
+                    let (x, y) = ((x0 + i32::from(fx >= 0.5)).clamp(0, a.w - 1), (y0 + i32::from(fy >= 0.5)).clamp(0, a.h * 2 - 1));
+                    let [sin, cos] = a.wave[(y * a.w + x) as usize];
+                    *out = scale(*out, 1.0 + sin * swell[0] - cos * swell[1]);
+                }
             }
             let rgb = mix(both[0], both[1], 0.5);
             let bright = rgb[0] * 0.3 + rgb[1] * 0.55 + rgb[2] * 0.15;
             if bright < 1.0 {
                 continue;
             }
+            if scattering && bright > 9.0 && (i.wrapping_mul(2_654_435_761) >> 8).is_multiple_of(3) {
+                loose.push(i);
+            }
             cell.top = add(cell.top, scale(both[0], body)).map(|v| v.min(255.0));
             cell.low = add(cell.low, scale(both[1], body)).map(|v| v.min(255.0));
             cell.light = add(cell.light, scale(rgb, glow));
+            // the disc is in front: its own colour, not that of a nebula behind it
+            cell.pad0 *= 1.0 - (bright / 60.0).min(1.0);
             if !canvas.pixels && bright > 9.0 {
                 let ramp = b".',:;~+=icvzxunXaeoZOQ0#%&8@";
                 cell.ch = ramp[((bright / 255.0).powf(0.7) * (ramp.len() - 1) as f32) as usize] as f32;
                 cell.fg = add(scale(rgb, 1.08), cell.low).map(|v| v.min(255.0));
+                cell.pad1 = 0.0;
             }
         }
+        self.scatter(canvas, a, &loose);
+        self.hidden_stars(canvas, a, t);
+    }
+
+    /// The grains of a disc that the cursor has knocked loose: taken from their places and put where
+    /// they fly. The glow of the disc stays where it is, so the galaxy keeps its shape.
+    fn scatter(&self, canvas: &mut Canvas, a: &Layer, loose: &[usize]) {
+        let Some(mut stars) = canvas.stars.take() else { return };
+        let id = self.layers.iter().position(|l| std::ptr::eq(l, a)).unwrap_or(0);
+        let (cols, count, pixels) = (canvas.cols, canvas.cells.len(), canvas.pixels);
+        // all are copied first, so that none is picked up again where it has just landed
+        let mut flying = Vec::new();
+        for &i in loose {
+            let home = [(i % cols) as f32, (i / cols * 2) as f32];
+            let off = stars.moved(id, count, i, home);
+            if off != [0.0; 2] {
+                flying.push((home, off, canvas.cells[i], i));
+            }
+        }
+        for &(_, off, _, i) in &flying {
+            let cell = &mut canvas.cells[i];
+            let gone = (off[0].hypot(off[1]) / 3.0).min(1.0);
+            let left = 1.0 - 0.7 * gone;
+            if let Some(behind) = self.behind() {
+                // two layers: where a grain has left, the background shows through
+                let back = behind.cells[i];
+                (cell.fg, cell.light) = (mix(cell.fg, back.fg, gone), mix(cell.light, back.light, 0.5 * gone));
+                (cell.top, cell.low) = (mix(cell.top, back.top, 0.7 * gone), mix(cell.low, back.low, 0.7 * gone));
+                if gone >= 0.5 {
+                    cell.ch = back.ch;
+                }
+                continue;
+            }
+            cell.fg = scale(cell.fg, left);
+            if pixels {
+                (cell.top, cell.low) = (scale(cell.top, 0.5 + 0.5 * left), scale(cell.low, 0.5 + 0.5 * left));
+            }
+        }
+        for (home, off, grain, _) in flying {
+            let (r, c) = (((home[1] + off[1]).round() as i32).div_euclid(2), (home[0] + off[0]).round() as i32);
+            let lit = crate::physics::lit(off);
+            if let Some(cell) = canvas.at(r, c) {
+                cell.ch = grain.ch;
+                cell.fg = scale(grain.fg, lit).map(|v| v.min(255.0));
+                if pixels {
+                    (cell.top, cell.low) = (scale(grain.top, lit).map(|v| v.min(255.0)), scale(grain.low, lit).map(|v| v.min(255.0)));
+                }
+            }
+        }
+        canvas.stars = Some(stars);
     }
 
     /// Water mirrors what stands above its waterline, broken up by ripples.
@@ -256,5 +422,25 @@ impl World {
             cell.fg = add(scale(cell.fg, 1.0 - glint), mix(top, low, 0.5).map(|v| (v * 1.35 + 14.0) * glint));
             cell.light = add(cell.light, scale(light, 0.45));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::scene::parse;
+    use crate::times::{Phase, Season};
+    use crate::world::Conditions;
+
+    #[test]
+    fn flares_repeat_and_end() {
+        let day = chrono::NaiveDate::from_ymd_opt(2026, 10, 12).unwrap();
+        let now = Conditions { phase: Phase::Night, season: Season::Summer, weather: None, day, hour: 22.0, sun: (7.0, 18.0), seasons: false, particles: false, pixels: false, arms: 0.5, flares: 15.0, deep: [0.0; 3], apart: false, extra: Default::default() };
+        let galaxy = parse(include_str!("../../../scenes/milkyway.txt"));
+        let w = World::new(135, &galaxy, &now);
+        let seen = |t: f64| w.flare(t).map(|(_, x, light)| (x.r, x.c, light));
+        assert!(seen(48.0).is_some() && seen(48.0) == seen(48.0));
+        assert_eq!(seen(54.0), None);
+        assert_eq!(World::new(90, &parse("--- layer\n#\n"), &now).flare(1.0).map(|f| f.2), None);
     }
 }

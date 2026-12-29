@@ -62,6 +62,17 @@ pub(super) struct Star {
     pub(super) ch: u8,
     pub(super) offset: f64,
     pub(super) rgb: Rgb,
+    /// 1 = keeps its own colour under the desktop's colours.
+    pub(super) own: f32,
+}
+
+impl Star {
+    /// Colours as stars have them: mostly blue-white, then ivory, some amber.
+    pub(super) fn colour(&mut self, n: usize) {
+        let roll = Dice::new(n as u64 ^ 0x57a5).unit();
+        self.rgb = if roll < 0.55 { [170.0, 195.0, 255.0] } else if roll < 0.8 { [255.0, 244.0, 222.0] } else { [255.0, 196.0, 140.0] };
+        self.own = 1.0;
+    }
 }
 
 pub(super) struct Cloud {
@@ -199,16 +210,34 @@ impl World {
     }
 
     pub(super) fn sky_layer(&self, canvas: &mut Canvas, t: f64) {
-        for star in &self.stars {
+        // with two layers, the sky's stars belong to the background
+        let mut moved = if self.apart { None } else { canvas.stars.take() };
+        for (n, star) in self.stars.iter().enumerate() {
+            let home = [star.c as f32, 2.0 * star.r as f32];
+            // no layer of the scene has this number
+            let off = moved.as_mut().map_or([0.0; 2], |m| m.moved(usize::MAX, self.stars.len(), n, home));
+            let (r, c) = (((home[1] + off[1]).round() as i32).div_euclid(2), (home[0] + off[0]).round() as i32);
             let glow = 0.45 + 0.4 * (t * 0.8 + star.offset * 7.0).sin() * (t * 0.31 + star.offset).sin();
-            let rgb = scale(star.rgb, (glow + 0.2).clamp(0.15, 1.0) as f32);
+            let lit = crate::physics::lit(off);
+            // a few breathe slowly and widely instead of twinkling
+            let glow = if self.extra.variables && n % 40 == 7 {
+                let period = 45.0 + (n % 75) as f64;
+                0.35 + 0.7 * (t * std::f64::consts::TAU / period + star.offset).sin()
+            } else {
+                glow
+            };
+            let rgb = scale(star.rgb, (glow + 0.2).clamp(0.15, 1.0) as f32 * lit);
             // A star never darkens the sky.
-            if canvas.at(star.r, star.c).is_some_and(|sky| sky.low[1] > rgb[1]) {
+            if canvas.at(r, c).is_some_and(|sky| sky.low[1] > rgb[1]) {
                 continue;
             }
-            canvas.put(star.r, star.c, star.ch, rgb, Ink { glow: 0.25, ..PLAIN });
+            canvas.put(r, c, star.ch, rgb, Ink { glow: 0.25 * lit * lit, ..PLAIN });
+            if let Some(cell) = canvas.at(r, c) {
+                cell.pad1 = star.own;
+            }
         }
-        let (slot, into) = ((t / 23.0).floor(), t.rem_euclid(23.0)); // now and then a shooting star
+        canvas.stars = moved.or(canvas.stars.take());
+        let (slot, into) = ((t / self.extra.shoot).floor(), t.rem_euclid(self.extra.shoot)); // now and then a shooting star
         if !self.stars.is_empty() && (self.phase == Phase::Night || !self.sky) && into < 0.9 {
             let mut dice = Dice::new(slot as u64);
             let (x, y) = (dice.whole(60..290) as f64 - into * 70.0, dice.whole(3..18) as f64 + into * 14.0);

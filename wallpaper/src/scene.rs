@@ -105,11 +105,13 @@ pub struct Layer {
     pub dry: bool,
     /// For `spin`: the art as a picture, two colours per cell, black where there is none.
     pub picture: Vec<Rgb>,
+    /// For the light along the arms: sine and cosine of each picture place's place in the wave.
+    pub wave: Vec<[f32; 2]>,
 }
 
 impl Layer {
     pub fn sky() -> Self {
-        Self { kind: Kind::Sky, cells: vec![], r0: 0, c0: 0, w: 0, h: 0, numbers: HashMap::new(), words: HashMap::new(), dry: false, picture: vec![] }
+        Self { kind: Kind::Sky, cells: vec![], r0: 0, c0: 0, w: 0, h: 0, numbers: HashMap::new(), words: HashMap::new(), dry: false, picture: vec![], wave: vec![] }
     }
 
     pub fn get(&self, key: &str) -> Option<f32> {
@@ -248,7 +250,7 @@ pub fn parse(text: &str) -> SceneFile {
                 });
             }
         }
-        layers.push(Layer { kind, cells, r0, c0, w, h, numbers, words, dry: false, picture: vec![] });
+        layers.push(Layer { kind, cells, r0, c0, w, h, numbers, words, dry: false, picture: vec![], wave: vec![] });
     }
     if !layers.iter().any(|l| l.kind == Kind::Sky) {
         layers.insert(0, Layer::sky());

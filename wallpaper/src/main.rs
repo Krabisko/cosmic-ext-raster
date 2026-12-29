@@ -5,6 +5,7 @@ mod gpu;
 mod metrics;
 mod overlay;
 mod painter;
+mod physics;
 mod preview;
 mod scene;
 mod steam;
@@ -36,6 +37,8 @@ Options for --preview:
   --game NAME         name of the game in the system panel
   --profile NAME      power profile in the system panel
   --at SECONDS        moment of the animation (default 20)
+  --cursor X,Y        try the reaction to the cursor there, X and Y from 0 to 1
+  --event NAME        show a rare event: comet, supernova or lens
   --seconds S --fps N --crf N    length, speed and quality of a clip
   --size WxH          default 1920x1080
 ";

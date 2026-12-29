@@ -48,6 +48,7 @@ Open **ASCII Wallpaper** from the launcher.
 | Metrics | A switch for every row of the system panel |
 | Weather | Your city, and what the weather panel shows |
 | Effects | Day and night, weather, seasons, particles, glow, darker corners |
+| Milky Way | Cursor effects, galaxy effects, background (cosmic web, nebulae, dust, second colour) |
 | Motion and power | Animation, frames per second for each power profile |
 
 The same settings are in `~/.config/cosmic-ext-ascii-wallpaper/config.toml`; see

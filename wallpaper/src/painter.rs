@@ -4,11 +4,12 @@ use crate::canvas::Canvas;
 use crate::gpu::{Gpu, Sheet};
 use crate::metrics::Metrics;
 use crate::overlay::{Facts, Overlay};
+use crate::physics::Stars;
 use crate::scene::{COLS, Rgb, SceneFile, hex, parse};
 use crate::steam::Game;
 use crate::times::{Phase, Season};
 use crate::weather::Weather;
-use crate::world::{Conditions, World};
+use crate::world::{Conditions, Extras, World};
 use ascii_wallpaper_common::{Config, cosmic_theme, find_scene};
 use chrono::{DateTime, Datelike, Local, Timelike};
 use std::{fs, path::PathBuf, time::Duration, time::Instant, time::SystemTime};
@@ -62,14 +63,19 @@ impl Grid {
 pub struct Desktop {
     pub accent: Rgb,
     pub base: Rgb,
+    /// For warm places such as some nebulae; the accent again if no second colour is wanted.
+    pub second: Rgb,
 }
 
 impl Desktop {
     /// The dark theme in use, also on a light desktop: the scenes are dark.
     /// shortcut: reads theme format v2 only, else COSMIC's standard colours; extend when a v3 appears.
-    fn read(chosen: &str) -> Self {
+    fn read(chosen: &str, second: Option<&str>) -> Self {
         let color = |part: &str, or: Rgb| fs::read_to_string(cosmic_theme(part)).ok().and_then(|t| first_color(&t)).unwrap_or(or);
-        Self { accent: hex(chosen).unwrap_or_else(|| color("accent", [99.0, 208.0, 223.0])), base: color("background", [27.0, 27.0, 27.0]) }
+        let theme = || color("accent", [99.0, 208.0, 223.0]);
+        let accent = hex(chosen).unwrap_or_else(theme);
+        let second = second.map_or(accent, |s| hex(s).unwrap_or_else(theme));
+        Self { accent, base: color("background", [27.0, 27.0, 27.0]), second }
     }
 }
 
@@ -99,6 +105,12 @@ pub struct Painter {
     world_key: String,
     overlay_key: String,
     drawn_at: Option<f64>,
+    /// Where the cursor is on this picture, 0..1 from the top left.
+    pub cursor: Option<[f32; 2]>,
+    /// The light that follows the cursor: its place and how bright it is, 0..1.
+    lamp: ([f32; 2], f32),
+    /// Previews: a rare event to show, and how far along.
+    pub force: Option<(usize, f32)>,
 }
 
 /// The scene to show: the game's own one if that is wanted and exists, else the chosen one.
@@ -110,11 +122,26 @@ fn scene_for(config: &Config, data: &Data) -> Option<PathBuf> {
     Some(if config.pixels && finer.is_file() { finer } else { found })
 }
 
+/// The light eases towards the cursor and fades out without one.
+fn follow((at, bright): ([f32; 2], f32), cursor: Option<[f32; 2]>, seconds: f32) -> ([f32; 2], f32) {
+    let k = 1.0 - (-4.0 * seconds.clamp(0.0, 0.2)).exp();
+    let target = if cursor.is_some() { 1.0 } else { 0.0 };
+    let bright = bright + (target - bright) * k;
+    let at = match cursor {
+        // nothing to see yet: start there, instead of flying across the screen
+        Some(to) if bright <= k => to,
+        Some(to) => [at[0] + (to[0] - at[0]) * k, at[1] + (to[1] - at[1]) * k],
+        None => at,
+    };
+    (at, if bright < 0.01 && cursor.is_none() { 0.0 } else { bright })
+}
+
 /// The settings for the lock screen: its own panels, and no clock because it has one.
 pub fn for_lock_screen(config: &Config) -> Config {
     let mut out = config.clone();
     (out.on.show_system, out.on.show_weather) = (out.on.lock_system, out.on.lock_weather);
     (out.on.show_clock, out.on.show_seconds, out.on.show_date) = (false, false, false);
+    (out.on.animate_cursor, out.on.animate_stars) = (false, false);
     out
 }
 
@@ -137,17 +164,20 @@ impl Painter {
             world_key: String::new(),
             overlay_key: String::new(),
             drawn_at: None,
+            cursor: None,
+            lamp: ([0.0; 2], 0.0),
+            force: None,
         }
     }
 
     /// Look for the scene file again now and then, so that edits show up by themselves.
     fn find_scene(&mut self, config: &Config, data: &Data) {
-        let wanted = format!("{} {} {} {} {} {:?}", config.on.cosmic_look, config.cosmic_color, config.pixels, config.game_sync, config.scene, data.game.as_ref().map(|g| &g.appid));
+        let wanted = format!("{} {} {} {} {} {} {} {:?}", config.on.deep_second, config.cosmic_color2, config.on.cosmic_look, config.cosmic_color, config.pixels, config.game_sync, config.scene, data.game.as_ref().map(|g| &g.appid));
         if wanted == self.wanted && self.looked.is_some_and(|at| at.elapsed() < Duration::from_secs(2)) {
             return;
         }
         (self.wanted, self.looked) = (wanted, Some(Instant::now()));
-        self.desktop = config.on.cosmic_look.then(|| Desktop::read(&config.cosmic_color));
+        self.desktop = config.on.cosmic_look.then(|| Desktop::read(&config.cosmic_color, config.on.deep_second.then_some(config.cosmic_color2.as_str())));
         let source: Source = scene_for(config, data).map(|path| {
             let changed = fs::metadata(&path).and_then(|m| m.modified()).ok();
             (path, changed)
@@ -158,7 +188,15 @@ impl Painter {
             self.accent = hex(self.file.head("accent"));
             self.source = source;
             self.world = None;
+            self.canvas.stars = None;
         }
+    }
+
+    /// A place on the screen, 0..1, as column and row. The screen cuts off the top of the first row.
+    fn cell_of(&self, [x, y]: [f32; 2]) -> [f32; 2] {
+        let grid = self.grid;
+        let cut = (self.canvas.rows * grid.ch) as f32 - grid.height as f32;
+        [x * grid.cols as f32, (y * grid.height as f32 + cut) / grid.ch as f32]
     }
 
     /// Update the picture for time t; returns false if nothing had to change.
@@ -178,12 +216,24 @@ impl Painter {
         let phase = if on.day_night { Phase::of(clock, sun) } else { Phase::Day };
         let season = data.season.unwrap_or_else(|| Season::of(now.month(), weather.map_or(1.0, |w| w.place.lat)));
         let outside = weather.filter(|_| on.weather_effects);
+        let arms = if on.animate_arms { config.arms_strength as f32 / 100.0 * 0.5 } else { 0.0 };
+        let flares = if on.animate_flares { config.flare_every as f64 } else { 0.0 };
+        let far = config.deep_strength as f32 / 50.0;
+        let deep = [on.deep_web, on.deep_nebula, on.deep_dust].map(|on| if on { far } else { 0.0 });
+        let minutes = |on: bool, every: i64| if on { every as f64 * 60.0 } else { 0.0 };
+        let extra = Extras {
+            detail: on.deep_detail,
+            variables: on.animate_variables,
+            reveal: on.animate_cursor_reveal,
+            shoot: config.shoot_every as f64,
+            events: [minutes(on.animate_comet, config.comet_minutes), minutes(on.animate_supernova, config.supernova_minutes), minutes(on.animate_lens, config.lens_minutes)],
+        };
         // The sun and moon move slowly, so the world is rebuilt every 10 minutes.
-        let key = format!("{phase:?} {season:?} {} {} {:?} {} {} {}", now.date_naive(), (clock * 6.0) as i64, outside.map(|w| (w.code, w.wind, w.temp)), on.seasons, on.particles, config.pixels);
+        let key = format!("{phase:?} {season:?} {} {} {:?} {} {} {} {arms} {flares} {deep:?} {}", now.date_naive(), (clock * 6.0) as i64, outside.map(|w| (w.code, w.wind, w.temp)), on.seasons, on.particles, config.pixels, on.deep_apart) + &format!("{extra:?}");
         let mut fresh = false;
         if self.world.is_none() || key != self.world_key {
             let hour = if on.day_night { clock } else { 12.0 };
-            let now = Conditions { phase, season, weather: outside.cloned(), day: now.date_naive(), hour, sun, seasons: on.seasons, particles: on.particles, pixels: config.pixels };
+            let now = Conditions { phase, season, weather: outside.cloned(), day: now.date_naive(), hour, sun, seasons: on.seasons, particles: on.particles, pixels: config.pixels, arms, flares, deep, apart: on.deep_apart, extra };
             self.canvas.pixels = config.pixels;
             self.world = Some(World::new(self.grid.rows, &self.file, &now));
             (self.world_key, fresh) = (key, true);
@@ -201,8 +251,35 @@ impl Painter {
         if !fresh && self.drawn_at == Some(t) {
             return Ok(false);
         }
+        if !config.on.animate_cursor || !moving {
+            self.lamp.1 = 0.0;
+        } else {
+            let passed = self.drawn_at.map_or(0.0, |last| (t - last) as f32);
+            self.lamp = follow(self.lamp, self.cursor, passed);
+        }
+        if !config.on.animate_stars || !moving {
+            self.canvas.stars = None;
+        } else {
+            let passed = self.drawn_at.map_or(0.0, |last| (t - last) as f32);
+            let cursor = self.cursor.map(|c| self.cell_of(c)).map(|[x, y]| [x, 2.0 * y]);
+            let fine = self.canvas.fine() as f32;
+            let (strength, recoil) = (config.stars_strength as f32 / 50.0, config.on.animate_stars_recoil);
+            self.canvas.stars.get_or_insert_with(|| Stars::new(fine)).begin(passed, cursor, strength, recoil);
+        }
         self.drawn_at = Some(t);
+        self.canvas.clock = now.timestamp_millis() as f64 / 1000.0;
+        self.canvas.force = self.force;
+        self.canvas.lamp = (self.lamp.1 > 0.0).then(|| {
+            let [col, row] = self.cell_of(self.lamp.0);
+            [col, row, self.lamp.1]
+        });
         self.world.as_ref().unwrap().frame(&mut self.canvas, t);
+        let (at, bright) = self.lamp;
+        if bright > 0.0 {
+            let [col, row] = self.cell_of(at);
+            let behind = self.world.as_ref().and_then(World::behind);
+            self.canvas.shine(row, col, bright * config.cursor_strength as f32 / 100.0 * 1.2, behind);
+        }
         gpu.draw(sheet, &self.canvas, on.glow, on.vignette, self.desktop);
         Ok(true)
     }
@@ -212,6 +289,20 @@ impl Painter {
 mod tests {
     use super::*;
     use ascii_wallpaper_common::Switches;
+
+    #[test]
+    fn the_light_follows_and_fades() {
+        let mut lamp = follow(([0.0; 2], 0.0), Some([0.8, 0.2]), 0.05);
+        assert_eq!(lamp.0, [0.8, 0.2]);
+        for _ in 0..90 {
+            lamp = follow(lamp, Some([0.4, 0.2]), 0.033);
+        }
+        assert!((lamp.0[0] - 0.4).abs() < 0.01 && lamp.1 > 0.99);
+        for _ in 0..90 {
+            lamp = follow(lamp, None, 0.033);
+        }
+        assert_eq!(lamp.1, 0.0);
+    }
 
     /// The desktop and the lock screen have their own panels.
     #[test]
@@ -246,7 +337,7 @@ mod tests {
             gpu.read(painter.sheet.as_ref().unwrap()).unwrap()
         };
         let first = look(&usual);
-        for key in Switches::KEYS.iter().filter(|k| !k.starts_with("animate") && !k.starts_with("lock_")) {
+        for key in Switches::KEYS.iter().filter(|k| !k.starts_with("animate") && !k.starts_with("lock_") && !k.starts_with("deep_")) {
             let mut config = usual.clone();
             config.on.set(key, !config.on.get(key));
             assert!(look(&config) != first, "{key} changes nothing");

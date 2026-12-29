@@ -70,6 +70,31 @@ switches! {
     // motion
     animate = true,
     animate_while_gaming = false,
+    // the Milky Way: a soft light under the cursor, light drifting along the arms, stars that flare
+    animate_cursor = false,
+    animate_arms = false,
+    animate_flares = false,
+    // the cursor scatters the stars of the disc, and they snap back, with a bounce if wanted
+    animate_stars = false,
+    animate_stars_recoil = true,
+    // far behind the galaxy: threads of the cosmic web, nebulae, dust
+    deep_web = false,
+    deep_nebula = false,
+    deep_dust = false,
+    // two layers: the cursor acts on the galaxy only
+    deep_apart = false,
+    // nebulae and some dust in a second colour (with the COSMIC look)
+    deep_second = false,
+    // still detail: distant galaxies, star clusters, dust lanes, truer star colours
+    deep_detail = false,
+    // hidden faint stars show around the cursor light
+    animate_cursor_reveal = false,
+    // a few stars slowly brighten and dim
+    animate_variables = false,
+    // rare things to see
+    animate_comet = false,
+    animate_supernova = false,
+    animate_lens = false,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -83,6 +108,8 @@ pub struct Config {
     pub pixels: bool,
     /// Colour of the COSMIC look as `#rrggbb`; anything else follows the desktop.
     pub cosmic_color: String,
+    /// The second colour, written the same way.
+    pub cosmic_color2: String,
     /// Scenes the settings app does not offer.
     pub hidden: Vec<String>,
     pub clock: ClockPlace,
@@ -98,6 +125,21 @@ pub struct Config {
     pub font: String,
     pub fps_performance: i64,
     pub fps_balanced: i64,
+    /// Strength of the light under the cursor and along the arms, in percent.
+    pub cursor_strength: i64,
+    pub arms_strength: i64,
+    /// Seconds from one star flare to the next.
+    pub flare_every: i64,
+    /// How hard the cursor pushes the stars, in percent.
+    pub stars_strength: i64,
+    /// Strength of what is far behind the galaxy, in percent.
+    pub deep_strength: i64,
+    /// Seconds from one shooting star to the next, in scenes with a turning disc.
+    pub shoot_every: i64,
+    /// Minutes from one rare event to the next.
+    pub comet_minutes: i64,
+    pub supernova_minutes: i64,
+    pub lens_minutes: i64,
     pub on: Switches,
 }
 
@@ -109,6 +151,7 @@ impl Default for Config {
             scene: "default".into(),
             pixels: false,
             cosmic_color: "theme".into(),
+            cosmic_color2: "theme".into(),
             hidden: vec![],
             clock: ClockPlace::Center,
             clock_size: 100,
@@ -120,6 +163,15 @@ impl Default for Config {
             font: "JetBrainsMono NFM".into(),
             fps_performance: 30,
             fps_balanced: 15,
+            cursor_strength: 50,
+            arms_strength: 50,
+            flare_every: 45,
+            stars_strength: 50,
+            deep_strength: 50,
+            shoot_every: 23,
+            comet_minutes: 240,
+            supernova_minutes: 1440,
+            lens_minutes: 480,
             on: Switches::default(),
         }
     }
@@ -154,6 +206,7 @@ impl Config {
             scene: picked.unwrap_or(d.scene),
             pixels: string("style").is_some_and(|s| s == "pixels"),
             cosmic_color: string("cosmic_color").unwrap_or(d.cosmic_color),
+            cosmic_color2: string("cosmic_color2").unwrap_or(d.cosmic_color2),
             hidden: doc.get("hidden").and_then(Item::as_array).map_or(vec![], |a| a.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect()),
             clock: string("clock").and_then(|s| ClockPlace::ALL.into_iter().find(|p| p.name() == s)).unwrap_or(d.clock),
             clock_size: number("clock_size", d.clock_size).clamp(Self::CLOCK_SIZES.0, Self::CLOCK_SIZES.1),
@@ -165,6 +218,15 @@ impl Config {
             font: string("font").unwrap_or(d.font),
             fps_performance: number("fps_performance", d.fps_performance).clamp(1, 60),
             fps_balanced: number("fps_balanced", d.fps_balanced).clamp(1, 60),
+            cursor_strength: number("cursor_strength", d.cursor_strength).clamp(10, 100),
+            arms_strength: number("arms_strength", d.arms_strength).clamp(10, 100),
+            flare_every: number("flare_every", d.flare_every).clamp(10, 300),
+            stars_strength: number("stars_strength", d.stars_strength).clamp(10, 100),
+            deep_strength: number("deep_strength", d.deep_strength).clamp(10, 100),
+            shoot_every: number("shoot_every", d.shoot_every).clamp(10, 3600),
+            comet_minutes: number("comet_minutes", d.comet_minutes).clamp(1, 20000),
+            supernova_minutes: number("supernova_minutes", d.supernova_minutes).clamp(1, 20000),
+            lens_minutes: number("lens_minutes", d.lens_minutes).clamp(1, 20000),
             on,
         })
     }
@@ -187,6 +249,7 @@ impl Config {
         set("scene", value(&self.scene));
         set("style", value(if self.pixels { "pixels" } else { "ascii" }));
         set("cosmic_color", value(&self.cosmic_color));
+        set("cosmic_color2", value(&self.cosmic_color2));
         set("hidden", value(self.hidden.iter().collect::<Array>()));
         set("clock", value(self.clock.name()));
         set("clock_size", value(self.clock_size));
@@ -200,6 +263,15 @@ impl Config {
         set("font", value(&self.font));
         set("fps_performance", value(self.fps_performance));
         set("fps_balanced", value(self.fps_balanced));
+        set("cursor_strength", value(self.cursor_strength));
+        set("arms_strength", value(self.arms_strength));
+        set("flare_every", value(self.flare_every));
+        set("stars_strength", value(self.stars_strength));
+        set("deep_strength", value(self.deep_strength));
+        set("shoot_every", value(self.shoot_every));
+        set("comet_minutes", value(self.comet_minutes));
+        set("supernova_minutes", value(self.supernova_minutes));
+        set("lens_minutes", value(self.lens_minutes));
         for key in Switches::KEYS {
             set(key, value(self.on.get(key)));
         }
@@ -254,11 +326,12 @@ mod tests {
     #[test]
     fn keeps_comments_and_other_keys() {
         let text = "# my city\ncity = \"\" # note\nmine = \"Hack\"\n";
-        let mut config = Config { city: "Košice".into(), fps_balanced: 20, ..Config::default() };
+        let mut config = Config { city: "Košice".into(), fps_balanced: 20, cursor_strength: 30, arms_strength: 70, flare_every: 90, stars_strength: 80, deep_strength: 40, shoot_every: 600, comet_minutes: 9, supernova_minutes: 99, lens_minutes: 7, ..Config::default() };
         config.on.show_disk = true;
         config.pixels = true;
         config.on.glow = false;
         config.cosmic_color = "#5000ff".into();
+        config.cosmic_color2 = "#ff5000".into();
         config.hidden = vec!["arch".into(), "275850".into()];
         let out = config.apply(text).unwrap();
         assert!(out.contains("# my city\ncity = \"Košice\" # note\nmine = \"Hack\"\n"), "{out}");

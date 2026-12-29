@@ -37,6 +37,8 @@ struct Shape {
     pad: [u32; 3],
     accent: [f32; 4],
     base: [f32; 4],
+    second: [f32; 4],
+    lens: [f32; 4],
 }
 
 /// Buffers and textures for one picture size.
@@ -162,6 +164,12 @@ impl Gpu {
             pad: [0; 3],
             accent: colors.map_or([0.0; 4], |c| [c.accent[0], c.accent[1], c.accent[2], 1.0]),
             base: colors.map_or([0.0; 4], |c| [c.base[0], c.base[1], c.base[2], 1.0]),
+            second: colors.map_or([0.0; 4], |c| [c.second[0], c.second[1], c.second[2], 1.0]),
+            // from cells to pixels of the sheet
+            lens: {
+                let [c, r, wide, strength] = canvas.lens;
+                [c * size.cw as f32, r * size.ch as f32 - ((size.rows * size.ch) as u32 - size.height) as f32, wide * size.cw as f32, strength]
+            },
         };
         self.queue.write_buffer(&sheet.shape, 0, bytemuck::bytes_of(&shape));
         self.queue.write_buffer(&sheet.cells, 0, bytemuck::cast_slice(&canvas.cells));
