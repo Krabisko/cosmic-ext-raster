@@ -14,12 +14,12 @@ commands and look at pictures, because then it can check its own work.
 ```text
 Make a live wallpaper of: <A GAME, or any idea: "a lighthouse in a storm", "my cat as an astronaut">
 
-It is for cosmic-ext-ascii-wallpaper, which draws animated scenes from coloured ASCII text files.
+It is for cosmic-ext-raster, which draws animated scenes from coloured ASCII text files.
 
 First read docs/SCENES.md: it explains the file format, every kind of movement and every option.
-Look at one or two files in scenes/ as well, but only at the first 150 characters of each line.
+Look at examples/lake.txt as well, but only at the first 150 characters of each line.
 
-Where to save it: ~/.local/share/cosmic-ext-ascii-wallpaper/scenes/NAME.txt
+Where to save it: ~/.local/share/cosmic-ext-raster/scenes/NAME.txt
 - For a Steam game NAME is its app id. Find it in the address of its store page, or in
   steamapps/appmanifest_<id>.acf on this computer. Do not guess it. Add a "game:" header.
 - For anything else NAME is a short word in small letters.
@@ -45,9 +45,9 @@ How to work:
   the toolkit art/paint.py does that for you (it needs python-numpy and python-pillow): it paints on
   960 x 528 pixels, turns them into characters, and has trees, mountains, water, glow and moving
   parts. It saves two files: a fine one for characters, and one in "pixels/" for the pixel style.
-  Check both. art/themes.py shows how it is used.
+  Check both. art/milkyway.py shows how it is used.
   Put your program in a folder of your own and start it like this:
-      export SCENE_FOLDER=~/.local/share/cosmic-ext-ascii-wallpaper/scenes
+      export SCENE_FOLDER=~/.local/share/cosmic-ext-raster/scenes
       PYTHONPATH=art python my_scene.py
   The smallest program:
       from paint import H, W, Scene
@@ -60,8 +60,8 @@ How to work:
   r= and c=, rather than one huge one, and count the columns of every line.
 
 Check your work:
-1. cosmic-ext-ascii-wallpaper --check FILE          fix everything it reports
-2. cosmic-ext-ascii-wallpaper --preview /tmp/scene.png --scene FILE --sample
+1. cosmic-ext-raster --check FILE          fix everything it reports
+2. cosmic-ext-raster --preview /tmp/scene.png --scene FILE --sample
    Look at the picture. Is the idea clear? Is anything empty, cut off, hidden or hard to see?
 3. Draw it again with --at 23 and --at 40 to see the movement, and with --hour 23 for the night.
 4. Draw it with --set style=pixels too: people can choose between characters and pixel art.

@@ -6,9 +6,9 @@ use crate::painter::{Data, Painter, Size};
 use crate::steam::Game;
 use crate::times::Season;
 use crate::weather::{Place, Weather};
-use crate::world::{COMET, LENS, SUPERNOVA};
+use crate::world::{COMET, LENS, OWN, SUPERNOVA};
 use crate::worker::State;
-use ascii_wallpaper_common::Config;
+use raster_common::Config;
 use chrono::{DateTime, Local, Timelike};
 use std::io::Write;
 use std::process::{Command, Stdio};
@@ -66,7 +66,8 @@ pub fn run(out: &str, args: &[String]) -> Result<(), String> {
                     "comet" => (COMET, "animate_comet"),
                     "supernova" => (SUPERNOVA, "animate_supernova"),
                     "lens" => (LENS, "animate_lens"),
-                    _ => return Err("--event: comet, supernova or lens".into()),
+                    "own" => (OWN, ""),
+                    _ => return Err("--event: comet, supernova, lens or own".into()),
                 };
                 event = Some(kind);
                 config.on.set(key, true);
@@ -87,12 +88,16 @@ pub fn run(out: &str, args: &[String]) -> Result<(), String> {
             _ => return Err(format!("unknown option {key}; see --help")),
         }
     }
+    // a cursor with nothing that answers it would show nothing: then try the light
+    if cursor.is_some() && !config.on.animate_stars {
+        config.on.animate_cursor = true;
+    }
     if config.scene.ends_with(".txt") || config.scene.contains('/') {
         // a file instead of a name
         if !std::path::Path::new(&config.scene).is_file() {
             return Err(format!("{}: no such file", config.scene));
         }
-    } else if ascii_wallpaper_common::find_scene(&config.scene).is_none() && !config.game_sync {
+    } else if raster_common::find_scene(&config.scene).is_none() && !config.game_sync {
         return Err(format!("there is no scene {}; see --list", config.scene));
     }
     if let Some(code) = code {

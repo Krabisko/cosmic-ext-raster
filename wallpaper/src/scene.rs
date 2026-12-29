@@ -56,9 +56,9 @@ const KINDS: [(&str, Kind); 16] = [
 /// Widths a scene may have.
 const WIDTHS: std::ops::RangeInclusive<usize> = 160..=960;
 /// Layer options that are numbers.
-const NUMBERS: [&str; 29] = [
+const NUMBERS: [&str; 31] = [
     "r", "c", "amp", "speed", "period", "fill", "glow", "mirror", "phase", "gap", "wiggle", "x", "span", "bob", "off", "wave", "n", "i",
-    "fps", "cx", "cy", "squash", "arms", "twist", "rx", "ry", "hold", "line", "tilt",
+    "fps", "cx", "cy", "squash", "arms", "twist", "rx", "ry", "hold", "line", "tilt", "every", "lasts",
 ];
 /// Layer options that are words, with what they may say.
 const WORDS: [(&str, &[&str]); 3] = [("foliage", &["leaf", "pine"]), ("when", &["dark", "day", "twilight", "night"]), ("cover", &["off"])];
@@ -428,12 +428,12 @@ mod tests {
     #[test]
     fn bundled_scenes_are_correct() {
         let mut count = 0;
-        let scenes = concat!(env!("CARGO_MANIFEST_DIR"), "/../scenes");
-        for path in [scenes.to_owned(), format!("{scenes}/pixels")].iter().flat_map(|dir| std::fs::read_dir(dir).unwrap()).map(|e| e.unwrap().path()).filter(|p| p.is_file()) {
+        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+        for path in ["scenes", "scenes/pixels", "examples", "examples/pixels"].map(|d| format!("{root}/{d}")).iter().flat_map(|dir| std::fs::read_dir(dir).unwrap()).map(|e| e.unwrap().path()).filter(|p| p.is_file()) {
             let found = check(&std::fs::read_to_string(&path).unwrap());
             assert!(found.is_empty(), "{}: {found:#?}", path.display());
             count += 1;
         }
-        assert!(count >= 36);
+        assert!(count >= 4);
     }
 }

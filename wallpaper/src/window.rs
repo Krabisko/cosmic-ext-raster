@@ -4,7 +4,7 @@
 use crate::gpu::{Gpu, instance};
 use crate::painter::{Data, Painter, Size, for_lock_screen};
 use crate::worker::{self, News};
-use ascii_wallpaper_common::Config;
+use raster_common::Config;
 use cosmic_protocols::session_lock_layer::v1::client::cosmic_session_lock_layer_manager_v1::CosmicSessionLockLayerManagerV1;
 use calloop::{EventLoop, channel};
 use calloop_wayland_source::WaylandSource;
@@ -293,7 +293,7 @@ impl App {
         if let Ok(nothing) = Region::new(&self.compositor) {
             surface.set_input_region(Some(nothing.wl_region()));
         }
-        let layer = self.layers.create_layer_surface(&self.handle, surface, Layer::Background, Some(ascii_wallpaper_common::NAME), Some(&output));
+        let layer = self.layers.create_layer_surface(&self.handle, surface, Layer::Background, Some(raster_common::NAME), Some(&output));
         layer.set_anchor(Anchor::all());
         layer.set_exclusive_zone(-1);
         layer.set_keyboard_interactivity(KeyboardInteractivity::None);

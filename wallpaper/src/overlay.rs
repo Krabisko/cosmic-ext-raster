@@ -7,7 +7,7 @@ use crate::scene::Rgb;
 use crate::times::{Phase, Season};
 use crate::weather::{Icon, Weather, describe};
 use crate::world::tone;
-use ascii_wallpaper_common::{Config, PANEL_WIDTH as WIDE, SCREEN, TH, TW, WEATHER_LINES};
+use raster_common::{Config, PANEL_WIDTH as WIDE, SCREEN, TH, TW, WEATHER_LINES};
 use cairo::{Antialias, Context, FontOptions, FontSlant, FontWeight, Format, HintMetrics, ImageSurface, LinearGradient};
 use chrono::{DateTime, Local, Timelike};
 
@@ -503,7 +503,7 @@ impl Pen<'_> {
         let Some(w) = facts.weather else {
             if facts.config.city.is_empty() {
                 self.text(x + 2.0 * TW, y + 1.5 * TH, "set your city in the app", self.color, 1.0)?;
-                self.text(x + 2.0 * TW, y + 2.7 * TH, "ASCII Wallpaper > Weather", self.accent, 1.0)?;
+                self.text(x + 2.0 * TW, y + 2.7 * TH, "Raster > Weather", self.accent, 1.0)?;
             } else {
                 self.text(x + 2.0 * TW, y + 1.5 * TH, "loading...", self.color, 1.0)?;
             }

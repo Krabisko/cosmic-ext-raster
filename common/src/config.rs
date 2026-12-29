@@ -112,6 +112,8 @@ pub struct Config {
     pub cosmic_color2: String,
     /// Scenes the settings app does not offer.
     pub hidden: Vec<String>,
+    /// The settings app shows its page for making one's own scenes.
+    pub creator_page: bool,
     pub clock: ClockPlace,
     /// In percent of the usual size at that place.
     pub clock_size: i64,
@@ -148,11 +150,12 @@ impl Default for Config {
         Self {
             city: String::new(),
             game_sync: true,
-            scene: "default".into(),
+            scene: "milkyway".into(),
             pixels: false,
             cosmic_color: "theme".into(),
             cosmic_color2: "theme".into(),
             hidden: vec![],
+            creator_page: false,
             clock: ClockPlace::Center,
             clock_size: 100,
             clock_x: 50.0,
@@ -207,6 +210,7 @@ impl Config {
             pixels: string("style").is_some_and(|s| s == "pixels"),
             cosmic_color: string("cosmic_color").unwrap_or(d.cosmic_color),
             cosmic_color2: string("cosmic_color2").unwrap_or(d.cosmic_color2),
+            creator_page: flag("creator_page").unwrap_or(false),
             hidden: doc.get("hidden").and_then(Item::as_array).map_or(vec![], |a| a.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect()),
             clock: string("clock").and_then(|s| ClockPlace::ALL.into_iter().find(|p| p.name() == s)).unwrap_or(d.clock),
             clock_size: number("clock_size", d.clock_size).clamp(Self::CLOCK_SIZES.0, Self::CLOCK_SIZES.1),
@@ -250,6 +254,7 @@ impl Config {
         set("style", value(if self.pixels { "pixels" } else { "ascii" }));
         set("cosmic_color", value(&self.cosmic_color));
         set("cosmic_color2", value(&self.cosmic_color2));
+        set("creator_page", value(self.creator_page));
         set("hidden", value(self.hidden.iter().collect::<Array>()));
         set("clock", value(self.clock.name()));
         set("clock_size", value(self.clock_size));
@@ -326,7 +331,7 @@ mod tests {
     #[test]
     fn keeps_comments_and_other_keys() {
         let text = "# my city\ncity = \"\" # note\nmine = \"Hack\"\n";
-        let mut config = Config { city: "Košice".into(), fps_balanced: 20, cursor_strength: 30, arms_strength: 70, flare_every: 90, stars_strength: 80, deep_strength: 40, shoot_every: 600, comet_minutes: 9, supernova_minutes: 99, lens_minutes: 7, ..Config::default() };
+        let mut config = Config { city: "Košice".into(), fps_balanced: 20, cursor_strength: 30, arms_strength: 70, flare_every: 90, stars_strength: 80, creator_page: true, deep_strength: 40, shoot_every: 600, comet_minutes: 9, supernova_minutes: 99, lens_minutes: 7, ..Config::default() };
         config.on.show_disk = true;
         config.pixels = true;
         config.on.glow = false;
@@ -340,7 +345,7 @@ mod tests {
 
     #[test]
     fn a_linked_file_stays_a_link() {
-        let dir = std::env::temp_dir().join(format!("ascii-wallpaper-config-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("raster-config-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let (real, link) = (dir.join("dotfile.toml"), dir.join("config.toml"));
         fs::write(&real, "# mine\n").unwrap();
@@ -372,7 +377,7 @@ mod tests {
     #[test]
     fn old_files_keep_their_meaning() {
         let read = |text: &str| Config::parse(text).map(|c| (c.game_sync, c.scene)).unwrap();
-        assert_eq!(read("scene = \"auto\""), (true, "default".into()));
+        assert_eq!(read("scene = \"auto\""), (true, "milkyway".into()));
         assert_eq!(read("scene = \"1657630\""), (false, "1657630".into()));
         assert_eq!(read("scene = \"cosmos\"\ngame_sync = true"), (true, "cosmos".into()));
     }

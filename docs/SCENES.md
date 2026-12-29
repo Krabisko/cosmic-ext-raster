@@ -2,15 +2,15 @@
 
 A scene is one text file. Save it as
 
-    ~/.local/share/cosmic-ext-ascii-wallpaper/scenes/NAME.txt
+    ~/.local/share/cosmic-ext-raster/scenes/NAME.txt
 
 and pick it in the settings app. When `NAME` is a Steam app id (the number in the address of the
 game's store page), the scene also shows up by itself while "Follow my games" is on. The wallpaper
 reloads a changed file within a few seconds.
 
-    cosmic-ext-ascii-wallpaper --check FILE                      mistakes, with line numbers
-    cosmic-ext-ascii-wallpaper --preview out.png --scene FILE    a picture of it
-    cosmic-ext-ascii-wallpaper --preview out.mp4 --scene FILE    a clip (needs ffmpeg)
+    cosmic-ext-raster --check FILE                      mistakes, with line numbers
+    cosmic-ext-raster --preview out.png --scene FILE    a picture of it
+    cosmic-ext-raster --preview out.mp4 --scene FILE    a clip (needs ffmpeg)
 
 ## The grid
 
@@ -124,6 +124,7 @@ Options for every kind:
 | `n`, `i`, `fps` | One of `n` pictures shown in turn; `i` counts from 0. Moving figures also need the same `x` and `span` (left edge and width) in all pictures |
 | `foliage=leaf`, `foliage=pine` | A tree: changes with the seasons. Brown cells are its trunk |
 | `cover=off` | No snow or leaves on this layer |
+| `every`, `lasts` | A rare event: there only every so many minutes, for `lasts` seconds (30). See [CREATE.md](CREATE.md) |
 | `when=day`, `when=twilight`, `when=night` | Only shown then; twilight is dawn and dusk. `when=dark` is both of the last two |
 
 In the pixel style (`style = "pixels"`) every scene is drawn as squares, two per character, in the
@@ -142,5 +143,5 @@ Two things that surprise people:
 
 ## Painting instead of typing
 
-The bundled scenes are painted with Python: `art/paint.py` has shapes, textures, trees and moving
-parts, and turns the painting into a scene file. See `art/themes.py` for examples.
+The bundled scene is painted with Python: `art/paint.py` has shapes, textures, trees and moving
+parts, and turns the painting into a scene file. See `art/milkyway.py`.

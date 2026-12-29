@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Raster
+Comment=Scene, weather and motion settings for the Raster live wallpaper
+Exec=cosmic-ext-raster-settings
+Icon=com.krabisko.CosmicExtRaster
+Terminal=false
+Categories=Settings;DesktopSettings;COSMIC;
+Keywords=wallpaper;background;ascii;weather;clock;
+StartupNotify=true

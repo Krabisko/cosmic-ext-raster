@@ -1,13 +1,14 @@
-# ~/.config/cosmic-ext-ascii-wallpaper/config.toml. The settings app writes this file; changes made
+# ~/.config/cosmic-ext-raster/config.toml. The settings app writes this file; changes made
 # by hand work too and apply within a few seconds. Everything is optional, these are the defaults.
 
 # Follow the last Steam game played, if there is a scene for it.
 game_sync = true
 # The scene to show otherwise: the name of a file without .txt (see --list).
-scene = "default"
+scene = "milkyway"
 style = "ascii"         # or "pixels": the same scenes as pixel art
 
-hidden = []             # scenes the settings app does not offer, for example ["arch", "pop"]
+creator_page = false    # show the "Create" page in the settings app
+hidden = []             # scenes the settings app does not offer, for example ["first"]
 
 # City for weather, sunrise and sunset. Sent to open-meteo.com. Empty = no lookups.
 city = ""

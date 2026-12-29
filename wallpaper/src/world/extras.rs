@@ -27,18 +27,25 @@ impl Default for Extras {
 pub const COMET: usize = 0;
 pub const SUPERNOVA: usize = 1;
 pub const LENS: usize = 2;
+/// Layers of a scene file with `every=`.
+pub const OWN: usize = 3;
 /// How long each lasts, in seconds.
 const LASTS: [f64; 3] = [1200.0, 1800.0, 180.0];
 
 /// Which time round an event is in and how far along it is, 0..1. It starts at a different
 /// moment each time, and the same clock always gives the same answer.
 pub(super) fn when(kind: usize, clock: f64, every: f64) -> Option<(u64, f32)> {
+    occurrence(kind, clock, every, LASTS[kind])
+}
+
+/// `when`, for something that lasts `lasts` seconds.
+fn occurrence(seed: usize, clock: f64, every: f64, lasts: f64) -> Option<(u64, f32)> {
     if every <= 0.0 {
         return None;
     }
     let slot = (clock / every).floor();
-    let lasts = LASTS[kind].min(every * 0.8);
-    let mut dice = Dice::new(slot as i64 as u64 ^ ((kind as u64) << 48));
+    let lasts = lasts.clamp(0.1, every * 0.8);
+    let mut dice = Dice::new(slot as i64 as u64 ^ ((seed as u64) << 48));
     let along = (clock - slot * every - dice.unit() as f64 * (every - lasts)) / lasts;
     (0.0..1.0).contains(&along).then_some((slot as i64 as u64, along as f32))
 }
@@ -52,6 +59,20 @@ fn own(canvas: &mut Canvas, r: i32, c: i32, ch: u8, rgb: Rgb, ink: Ink) {
 }
 
 impl World {
+    /// The time to draw a layer at. One with `every=` (minutes) and `lasts=` (seconds) is only there
+    /// now and then, and counts its time from the moment it appeared.
+    pub(super) fn layer_time(&self, canvas: &Canvas, a: &Layer, t: f64) -> Option<f64> {
+        let Some(every) = a.get("every") else { return Some(t) };
+        let every = (every as f64 * 60.0).max(1.0);
+        let lasts = (a.or("lasts", 30.0) as f64).clamp(0.1, every * 0.8);
+        let along = match canvas.force {
+            Some((OWN, along)) => along,
+            // layers with the same `every` and `lasts` come and go together
+            _ => occurrence((every as usize).wrapping_add(4), canvas.clock, every, lasts)?.1,
+        };
+        Some(along as f64 * lasts)
+    }
+
     pub(super) fn event(&self, canvas: &Canvas, kind: usize) -> Option<(u64, f32)> {
         match canvas.force {
             Some((forced, along)) if forced == kind => Some((7, along)),

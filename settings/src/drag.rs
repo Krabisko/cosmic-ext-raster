@@ -1,7 +1,7 @@
 //! Frames around the clock and the panels on the preview picture, to drag them with the mouse or a finger.
 
 use crate::Message;
-use ascii_wallpaper_common::SCREEN;
+use raster_common::SCREEN;
 use cosmic::iced::mouse::{self, Cursor, Interaction};
 use cosmic::iced::widget::Action;
 use cosmic::iced::{Event, Point, Rectangle, Renderer, Size, touch};

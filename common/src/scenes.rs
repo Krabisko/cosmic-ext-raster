@@ -15,8 +15,8 @@ pub struct Scene {
 /// Folders with scenes; an earlier folder wins when a name exists twice.
 pub fn scene_folders() -> Vec<PathBuf> {
     let mut list = vec![personal_scenes()];
-    // For working on the project: ASCII_WALLPAPER_SCENES=$PWD/scenes
-    list.extend(env::var_os("ASCII_WALLPAPER_SCENES").map(PathBuf::from));
+    // For working on the project: RASTER_SCENES=$PWD/scenes
+    list.extend(env::var_os("RASTER_SCENES").map(PathBuf::from));
     if let Some(data) = personal_scenes().parent() {
         list.push(data.join("bundled"));
     }

@@ -4,7 +4,7 @@ use crate::metrics::{Metrics, Reader};
 use crate::painter::Data;
 use crate::steam::{self, Seen};
 use crate::weather::{self, Weather};
-use ascii_wallpaper_common::{Config, home, state_file};
+use raster_common::{Config, home, state_file};
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex, mpsc};
 use std::{fs, path::Path, thread, time::Duration, time::Instant};

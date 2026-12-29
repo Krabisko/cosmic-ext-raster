@@ -5,8 +5,8 @@
 set -eu
 cd "$(dirname "$0")"
 
-name=cosmic-ext-ascii-wallpaper
-id=com.krabisko.CosmicExtAsciiWallpaper
+name=cosmic-ext-raster
+id=com.krabisko.CosmicExtRaster
 bin="${HOME:?}/.local/bin"
 data="${XDG_DATA_HOME:-${HOME:?}/.local/share}"
 units="${XDG_CONFIG_HOME:-${HOME:?}/.config}/systemd/user"
@@ -38,4 +38,4 @@ cp --remove-destination "$name.service" "$units/"
 systemctl --user daemon-reload
 systemctl --user enable "$name.service"
 systemctl --user restart "$name.service"
-echo "Done. Open \"ASCII Wallpaper\" from the launcher to choose a scene."
+echo "Done. Open \"Raster\" from the launcher to choose a scene."

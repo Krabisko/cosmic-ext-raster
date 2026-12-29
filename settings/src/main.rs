@@ -1,8 +1,8 @@
-//! Settings window for the ASCII live wallpaper, in the style of COSMIC Settings.
+//! Settings window for the Raster live wallpaper, in the style of COSMIC Settings.
 
 mod drag;
 
-use ascii_wallpaper_common::{ClockPlace, Config, NAME, PANEL_WIDTH, TH, WEATHER_LINES, find_scene, personal_scenes, scenes, state_file};
+use raster_common::{ClockPlace, Config, NAME, PANEL_WIDTH, TH, WEATHER_LINES, find_scene, personal_scenes, scenes, state_file};
 use cosmic::app::{Core, Settings, Task};
 use cosmic::iced::{Alignment, Length, Size, Subscription};
 use cosmic::widget::{self, icon, nav_bar, settings};
@@ -13,7 +13,7 @@ use tokio::process::Command;
 
 /// Height of the preview picture when it is 1920 wide.
 const PREVIEW_HEIGHT: f64 = 1080.0;
-const UNIT: &str = "cosmic-ext-ascii-wallpaper.service";
+const UNIT: &str = "cosmic-ext-raster.service";
 
 /// The wallpaper program: next to this one, or wherever the system finds it.
 fn wallpaper() -> PathBuf {
@@ -35,6 +35,7 @@ enum Page {
     Effects,
     MilkyWay,
     Motion,
+    Create,
 }
 
 #[derive(Clone, Debug)]
@@ -42,6 +43,8 @@ enum Message {
     Enable(bool),
     Enabled(bool),
     GameSync(bool),
+    CreatorPage(bool),
+    Guide,
     Scene(usize),
     Style(usize),
     Color(usize),
@@ -181,7 +184,7 @@ async fn status() -> Status {
 /// Let the wallpaper program draw one still frame with the saved settings.
 async fn draw_preview(edit: u64) -> Result<(PathBuf, f64), String> {
     let dir = std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, PathBuf::from);
-    let file = dir.join(format!("cosmic-ext-ascii-wallpaper-preview-{}-{edit}.png", std::process::id()));
+    let file = dir.join(format!("cosmic-ext-raster-preview-{}-{edit}.png", std::process::id()));
     let out = Command::new(wallpaper()).arg("--preview").arg(&file).output().await.map_err(|e| e.to_string())?;
     let height = String::from_utf8_lossy(&out.stdout).trim().strip_prefix("system panel height: ").and_then(|h| h.parse().ok());
     if out.status.success() { Ok((file, height.unwrap_or(0.0))) } else { Err("The preview could not be drawn.".into()) }
@@ -246,6 +249,7 @@ impl App {
                         self.city = new.city.clone(); // nobody is typing there
                     }
                     self.config = new;
+                    self.creator_entry();
                     self.outdated_preview = true;
                 }
             }
@@ -302,22 +306,17 @@ impl App {
     fn scene_page(&self) -> Vec<Element<'_, Message>> {
         let scene = self.choices.iter().position(|id| *id == self.config.scene);
         let color = COLORS.iter().position(|(_, value)| self.config.cosmic_color.eq_ignore_ascii_case(value));
-        let sync = self.config.game_sync;
-        let following = match &self.status.game {
-            Some(game) if sync && self.status.game_scene => format!("Now showing: {game}"),
-            Some(game) if sync => format!("No scene for {game}: showing the one below"),
-            _ => "Shows the scene of the last Steam game you played".into(),
-        };
-        let scene_name = if sync { "Scene for other games" } else { "Scene" };
+        let mut main = settings::section()
+            .add(settings::item::builder("Live wallpaper").description("Also starts at login").toggler(self.status.running, Message::Enable));
+        // nothing to choose while there is only the one that came with the program
+        if self.choices.len() > 1 {
+            let name = if self.config.game_sync { "Scene for other games" } else { "Scene" };
+            main = main.add(settings::item::builder(name).control(widget::dropdown(&self.scene_labels, scene, Message::Scene)));
+        }
+        main = main.add(settings::item::builder("Style").control(widget::dropdown(&self.styles, Some(usize::from(self.config.pixels)), Message::Style)));
         vec![
             widget::container(self.picture()).max_width(720.0).center_x(Length::Fill).into(),
-            settings::section()
-                .add(settings::item::builder("Live wallpaper").description("Also starts at login").toggler(self.status.running, Message::Enable))
-                .add(settings::item::builder("Follow my games").description(following).toggler(sync, Message::GameSync))
-                .add(settings::item::builder(scene_name).control(widget::dropdown(&self.scene_labels, scene, Message::Scene)))
-                .add(settings::item::builder("Style").control(widget::dropdown(&self.styles, Some(usize::from(self.config.pixels)), Message::Style)))
-                .into(),
-            self.manage_section(),
+            main.into(),
             self.section("Look", &[("cosmic_look", "COSMIC look", "Panels like COSMIC windows, and the scene in one colour")]),
             settings::section()
                 .add(settings::item::builder("Colour of the COSMIC look").description("Any other: cosmic_color in config.toml").control(widget::dropdown(&self.colors, color, Message::Color)))
@@ -331,14 +330,45 @@ impl App {
                 ],
             ),
             settings::section()
-                .title("Your own scenes")
-                .add(
-                    settings::item::builder("Scene folder")
-                        .description("Put scene files here. An AI assistant can draw them for you, see docs/AI_PROMPT.md")
-                        .control(widget::button::standard("Open").on_press(Message::OpenFolder)),
-                )
+                .add(settings::item::builder("Create your own").description("Adds a page for your own scenes and events").toggler(self.config.creator_page, Message::CreatorPage))
                 .into(),
         ]
+    }
+
+    fn create_page(&self) -> Vec<Element<'_, Message>> {
+        let sync = self.config.game_sync;
+        let following = match &self.status.game {
+            Some(game) if sync && self.status.game_scene => format!("Now showing: {game}"),
+            Some(game) if sync => format!("No scene for {game}: showing the chosen one"),
+            _ => "A scene named after a Steam app id is shown after you play that game".into(),
+        };
+        vec![
+            settings::section()
+                .title("Your own scenes")
+                .add(
+                    settings::item::builder("Guide")
+                        .description("Scenes, rare events and new settings, step by step")
+                        .control(widget::button::standard("Read").on_press(Message::Guide)),
+                )
+                .add(
+                    settings::item::builder("Scene folder")
+                        .description("Put scene files here; they appear on the Scene page")
+                        .control(widget::button::standard("Open").on_press(Message::OpenFolder)),
+                )
+                .add(settings::item::builder("Follow my games").description(following).toggler(sync, Message::GameSync))
+                .into(),
+            self.manage_section(),
+        ]
+    }
+
+    /// The left bar has the page for creators only while it is wanted.
+    fn creator_entry(&mut self) {
+        let shown = self.nav.iter().find(|&id| matches!(self.nav.data::<Page>(id), Some(Page::Create)));
+        match (self.config.creator_page, shown) {
+            (true, None) => drop(self.nav.insert().text("Create").icon(icon::from_name("document-edit-symbolic")).data(Page::Create).id()),
+            (false, Some(id)) => self.nav.remove(id),
+            _ => {}
+        }
     }
 
     /// A group of switches: key in the settings file, name, explanation.
@@ -550,7 +580,7 @@ impl Application for App {
     type Executor = executor::Default;
     type Flags = ();
     type Message = Message;
-    const APP_ID: &'static str = "com.krabisko.CosmicExtAsciiWallpaper";
+    const APP_ID: &'static str = "com.krabisko.CosmicExtRaster";
 
     fn core(&self) -> &Core {
         &self.core
@@ -573,7 +603,7 @@ impl Application for App {
         ] {
             nav.insert().text(name).icon(icon::from_name(symbol)).data(page);
         }
-        // `cosmic-ext-ascii-wallpaper-settings weather` opens that page.
+        // `cosmic-ext-raster-settings weather` opens that page.
         let page = match std::env::args().nth(1).as_deref() {
             Some("panels") => 1,
             Some("metrics") => 2,
@@ -612,8 +642,9 @@ impl Application for App {
             system_height: 0.0,
         };
         app.list_scenes();
+        app.creator_entry();
         let title = match app.core.main_window_id() {
-            Some(window) => app.set_window_title("ASCII Wallpaper".into(), window),
+            Some(window) => app.set_window_title("Raster".into(), window),
             None => Task::none(),
         };
         let preview = app.refresh_preview();
@@ -621,7 +652,7 @@ impl Application for App {
     }
 
     fn header_start(&self) -> Vec<Element<'_, Message>> {
-        vec![widget::text::heading("ASCII Wallpaper").into()]
+        vec![widget::text::heading("Raster").into()]
     }
 
     fn nav_model(&self) -> Option<&nav_bar::Model> {
@@ -649,6 +680,17 @@ impl Application for App {
                 });
             }
             Message::Enabled(running) => self.status.running = running,
+            Message::CreatorPage(on) => {
+                self.config.creator_page = on;
+                self.creator_entry();
+                return self.changed();
+            }
+            Message::Guide => {
+                return cosmic::task::future(async move {
+                    run("xdg-open", &["https://github.com/Krabisko/cosmic-ext-raster/blob/main/docs/CREATE.md"]).await;
+                    Message::Tick
+                });
+            }
             Message::GameSync(on) => {
                 self.config.game_sync = on;
                 return self.changed();
@@ -706,7 +748,7 @@ impl Application for App {
                 self.error = result.err();
                 self.list_scenes();
                 if !self.scenes.iter().any(|s| s.id == self.config.scene) && !self.config.scene.contains('/') {
-                    self.config.scene = "default".into();
+                    self.config.scene = "milkyway".into();
                     self.list_scenes();
                     return self.changed();
                 }
@@ -834,6 +876,7 @@ impl Application for App {
             Some(Page::Weather) => ("Weather", self.weather_page()),
             Some(Page::MilkyWay) => ("Milky Way", self.milky_way_page()),
             Some(Page::Motion) => ("Motion and power", self.motion_page()),
+            Some(Page::Create) => ("Create", self.create_page()),
             _ => ("Scene", self.scene_page()),
         };
         parts.insert(0, widget::text::title3(title).into());
@@ -852,7 +895,7 @@ mod tests {
     /// Use the controls like a person would and look at the file the wallpaper reads.
     #[test]
     fn controls_end_up_in_the_file() {
-        let dir = std::env::temp_dir().join(format!("cosmic-ext-ascii-wallpaper-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("cosmic-ext-raster-test-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         // SAFETY: the only test in this program that touches the environment.
         unsafe {
@@ -860,10 +903,14 @@ mod tests {
             for key in ["XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"] {
                 std::env::remove_var(key);
             }
-            std::env::set_var("ASCII_WALLPAPER_SCENES", concat!(env!("CARGO_MANIFEST_DIR"), "/../scenes"));
+            std::env::set_var("RASTER_SCENES", dir.join("scenes"));
+        }
+        fs::create_dir_all(dir.join("scenes")).unwrap();
+        for (id, head) in [("milkyway", ""), ("275850", "game: A game\n"), ("arch", ""), ("pop", "")] {
+            fs::write(dir.join(format!("scenes/{id}.txt")), format!("title: {id}\n{head}--- layer\n#\n")).unwrap();
         }
         let (mut app, _) = App::init(Core::default(), ());
-        assert!(app.scenes.len() >= 13, "all scenes are offered");
+        assert_eq!(app.scenes.len(), 4, "all scenes are offered");
         let pinned = app.choices.iter().position(|id| id == "275850").unwrap();
         for message in [
             Message::Scene(pinned),
@@ -882,6 +929,7 @@ mod tests {
             Message::City(" Vienna ".into()),
             Message::CitySubmit,
             Message::GameSync(false),
+            Message::CreatorPage(true),
             Message::Switch("animate", false),
             Message::Switch("show_disk", true),
             Message::FpsPerformance(48),
@@ -891,12 +939,13 @@ mod tests {
         }
         assert!(!app.choices.contains(&"arch".into()) && app.choices.contains(&"pop".into()) && app.scenes.iter().any(|s| s.id == "arch"));
         let _ = app.update(Message::Save(app.edit - 1));
-        assert!(!dir.join(".config/cosmic-ext-ascii-wallpaper/config.toml").exists(), "older edits are not saved");
+        assert!(!dir.join(".config/cosmic-ext-raster/config.toml").exists(), "older edits are not saved");
         let _ = app.update(Message::Save(app.edit));
         assert_eq!(app.error, None);
         let mut expected = Config {
             city: "Vienna".into(),
             game_sync: false,
+            creator_page: true,
             scene: "275850".into(),
             pixels: true,
             cosmic_color: "#5000ff".into(),
@@ -916,7 +965,7 @@ mod tests {
         assert_eq!(Config::load().unwrap(), expected);
 
         // A change made by hand while the app is open survives the next click.
-        let file = ascii_wallpaper_common::config_file();
+        let file = raster_common::config_file();
         let text = fs::read_to_string(&file).unwrap();
         fs::write(&file, text.replace("scene = \"275850\"", "scene = \"arch\"")).unwrap();
         let _ = app.update(Message::Switch("glow", false));
@@ -948,7 +997,7 @@ mod tests {
         assert_eq!(app.deleting, None);
         fs::remove_file(own.join("mine.txt")).unwrap();
         let _ = app.update(Message::Deleted(Ok(())));
-        assert_eq!(app.config.scene, "default");
+        assert_eq!(app.config.scene, "milkyway");
         fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -956,7 +1005,7 @@ mod tests {
     #[test]
     fn every_switch_is_in_the_app() {
         let source = include_str!("main.rs");
-        for key in ascii_wallpaper_common::Switches::KEYS {
+        for key in raster_common::Switches::KEYS {
             assert_eq!(source.matches(&format!("(\"{key}\", \"")).count(), 1, "{key}");
         }
     }

@@ -10,7 +10,7 @@ use crate::steam::Game;
 use crate::times::{Phase, Season};
 use crate::weather::Weather;
 use crate::world::{Conditions, Extras, World};
-use ascii_wallpaper_common::{Config, cosmic_theme, find_scene};
+use raster_common::{Config, cosmic_theme, find_scene};
 use chrono::{DateTime, Datelike, Local, Timelike};
 use std::{fs, path::PathBuf, time::Duration, time::Instant, time::SystemTime};
 
@@ -116,7 +116,7 @@ pub struct Painter {
 /// The scene to show: the game's own one if that is wanted and exists, else the chosen one.
 fn scene_for(config: &Config, data: &Data) -> Option<PathBuf> {
     let game = data.game.as_ref().filter(|_| config.game_sync).and_then(|g| find_scene(&g.appid));
-    let found = game.or_else(|| find_scene(&config.scene)).or_else(|| find_scene("default"))?;
+    let found = game.or_else(|| find_scene(&config.scene)).or_else(|| find_scene("milkyway"))?;
     // The bundled scenes exist a second time, finer, for the pixel style.
     let finer = found.parent()?.join("pixels").join(found.file_name()?);
     Some(if config.pixels && finer.is_file() { finer } else { found })
@@ -288,7 +288,7 @@ impl Painter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ascii_wallpaper_common::Switches;
+    use raster_common::Switches;
 
     #[test]
     fn the_light_follows_and_fades() {
@@ -329,7 +329,7 @@ mod tests {
         let weather = Weather { place, at: now.timestamp(), code: 63, temp: 8.0, wind: 14.0, sunrise: at(7), sunset: at(18), utc_offset: offset, ..Weather::default() };
         let game = Game { appid: String::new(), name: "Game".into(), running: true };
         let data = Data { game: Some(game), metrics: Some(crate::preview::made_up(22.0)), weather: Some(weather), profile: Some("balanced".into()), season: Some(Season::Autumn), ..Data::default() };
-        let scene = concat!(env!("CARGO_MANIFEST_DIR"), "/../scenes/default.txt");
+        let scene = concat!(env!("CARGO_MANIFEST_DIR"), "/../examples/lake.txt");
         let usual = Config { city: "x".into(), game_sync: false, scene: scene.into(), font: "monospace".into(), ..Config::default() };
         let mut painter = Painter::new(Size { width: 1920, height: 1080, logical_height: 1080 });
         let mut look = |config: &Config| {
@@ -365,7 +365,7 @@ mod tests {
             eprintln!("no graphics card here: not tested");
             return;
         };
-        let dir = std::env::temp_dir().join(format!("ascii-wallpaper-painter-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("raster-painter-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let (one, two) = (dir.join("one.txt"), dir.join("two.txt"));
         fs::write(&one, "sky: off\n--- layer\n####\n").unwrap();

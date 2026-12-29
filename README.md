@@ -1,21 +1,22 @@
-# ASCII Wallpaper for COSMIC
+# Raster
 
-Live wallpapers made of coloured text characters, for the [COSMIC](https://system76.com/cosmic) desktop.
+A live Milky Way made of coloured text characters, for the [COSMIC](https://system76.com/cosmic) desktop.
 
-![Five wallpapers in turn](docs/showcase.webp)
+![The Milky Way turning](docs/showcase.webp)
 
 [Watch the full video](../../releases/latest)
 
-- **19 animated scenes:** the Milky Way turning, a cyberpunk street, the COSMIC desktop in orbit, a black hole, an Arch Linux ice
-  mountain, a Pop!_OS launch day, a quiet lake, and 12 scenes for games.
-- **Two styles:** ASCII characters or pixel art, for every scene.
-- **Follows your games, if you like:** shows the scene of the last Steam game you played.
-- **Lives with the world outside:** day and night, seasons, moon phase and the weather of your city.
-- **Clock, weather and system load,** each part with its own switch: processor and every core, graphics
-  card, memory, swap, disk, network, temperatures, uptime.
+- **A galaxy that really turns,** as ASCII characters or pixel art.
+- **Answers the cursor:** a soft light, hidden stars, stars that scatter and snap back.
+- **Deep sky:** cosmic web, nebulae, dust, distant galaxies, your theme's colours.
+- **Rare things to see:** comets, supernovae, a passing gravitational lens.
+- **Clock, weather and system load,** each part with its own switch.
 - **Easy on the computer:** drawn by the graphics card. It rests while windows cover it, while a game
   runs, and in the power saver profile.
-- **Make your own,** or [let an AI draw one for you](docs/AI_PROMPT.md).
+- **Make your own** scenes and events: [the guide](docs/CREATE.md).
+
+Effects beyond the turning galaxy start switched off. Turn them on under **Milky Way** in the app.
+The cursor effects need COSMIC.
 
 ## Install
 
@@ -39,40 +40,32 @@ It works on any desktop with `wlr-layer-shell`, but is made for and tested on CO
 
 ## Settings
 
-Open **ASCII Wallpaper** from the launcher.
+Open **Raster** from the launcher.
 
 | Page | What is there |
 |---|---|
-| Scene | On/off, "Follow my games", choice of scene, ASCII or pixels, hide or delete wallpapers, COSMIC look (panels like COSMIC windows, scene in your accent colour or another), the lock screen with its own choice of panels, folder for your own scenes |
+| Scene | On/off, ASCII or pixels, COSMIC look and its colour, lock screen, "Create your own" |
 | Clock and panels | Drag the clock and both panels in the picture; clock size; seconds, date, panels, space for the dock |
 | Metrics | A switch for every row of the system panel |
 | Weather | Your city, and what the weather panel shows |
 | Effects | Day and night, weather, seasons, particles, glow, darker corners |
-| Milky Way | Cursor effects, galaxy effects, background (cosmic web, nebulae, dust, second colour) |
+| Milky Way | Cursor, galaxy, rare events, background |
 | Motion and power | Animation, frames per second for each power profile |
+| Create | Appears on request: guide, scene folder, hide or delete scenes, follow my games |
 
-The same settings are in `~/.config/cosmic-ext-ascii-wallpaper/config.toml`; see
+The same settings are in `~/.config/cosmic-ext-raster/config.toml`; see
 [config.example.toml](config.example.toml).
 
 **Privacy:** the only thing sent out is the name of your city and its coordinates, to
 [open-meteo.com](https://open-meteo.com), and only if you enter a city.
 
-## Your own wallpapers
-
-A scene is a text file: ASCII art, colours, and a word that says how each layer moves. Put it in
-`~/.local/share/cosmic-ext-ascii-wallpaper/scenes/` and pick it in the settings app.
-
-- [docs/AI_PROMPT.md](docs/AI_PROMPT.md): a prompt for Claude Code or another AI agent. Write "Make a
-  live wallpaper of my favourite game" and let it work.
-- [docs/SCENES.md](docs/SCENES.md): the file format, all kinds of movement, and how to check a file.
-
 ## Command line
 
 ```bash
-cosmic-ext-ascii-wallpaper --list
-cosmic-ext-ascii-wallpaper --check my-scene.txt
-cosmic-ext-ascii-wallpaper --preview out.png --scene cosmos --hour 22
-cosmic-ext-ascii-wallpaper --preview out.mp4 --scene arch --seconds 10
+cosmic-ext-raster --list
+cosmic-ext-raster --check my-scene.txt
+cosmic-ext-raster --preview out.png --hour 22
+cosmic-ext-raster --preview out.mp4 --event comet --seconds 10
 ```
 
 ## For developers
@@ -80,15 +73,14 @@ cosmic-ext-ascii-wallpaper --preview out.mp4 --scene arch --seconds 10
 | Folder | Contents |
 |---|---|
 | `wallpaper/` | The wallpaper: sources, panels, shaders, windows |
-| `wallpaper/src/world/` | The picture: `layers` of a scene file, `sky`, `weather`, `seasons`, `particles` |
 | `settings/` | The settings app (libcosmic) |
 | `common/` | Settings file and scene search, used by both |
-| `scenes/` | Bundled scenes; made by `python art/make_scenes.py` (needs numpy and pillow) |
+| `scenes/` | The Milky Way, painted by `python art/milkyway.py` (needs numpy and pillow) |
+| `examples/` | A second scene to learn from; not installed |
 
-`cargo test` runs all tests. To work on scenes without installing, set
-`ASCII_WALLPAPER_SCENES=$PWD/scenes`.
+See [docs/CREATE.md](docs/CREATE.md). `cargo test` runs all tests.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The scenes are original art. Names and logos of games, COSMIC, Pop!_OS and
-Arch Linux belong to their owners; this project is not connected with them.
+MIT, see [LICENSE](LICENSE). The art is original; the Milky Way is painted from noise by
+`art/milkyway.py`. COSMIC and Pop!_OS belong to System76; this project is not connected with them.

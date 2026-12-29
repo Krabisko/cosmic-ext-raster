@@ -10,7 +10,7 @@ pub use scenes::{Scene, find_scene, scene_folders, scenes};
 
 use std::{env, path::PathBuf};
 
-pub const NAME: &str = "cosmic-ext-ascii-wallpaper";
+pub const NAME: &str = "cosmic-ext-raster";
 
 pub fn home() -> PathBuf {
     env::home_dir().unwrap_or_default()

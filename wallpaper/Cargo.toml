@@ -1,12 +1,12 @@
 [package]
-name = "cosmic-ext-ascii-wallpaper"
+name = "cosmic-ext-raster"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Animated ASCII wallpaper for the COSMIC desktop"
+description = "Raster: an animated Milky Way of text characters for the COSMIC desktop"
 
 [dependencies]
-ascii-wallpaper-common = { path = "../common" }
+raster-common = { path = "../common" }
 bytemuck = "1"
 cairo-rs = { version = "0.22", features = ["png"] }
 calloop = "0.14"

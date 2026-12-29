@@ -1,6 +1,6 @@
 //! System load. Only what is switched on is read.
 
-use ascii_wallpaper_common::Switches;
+use raster_common::Switches;
 use nvml_wrapper::{Nvml, enum_wrappers::device::{Clock, TemperatureSensor}};
 use std::{collections::VecDeque, fs, path::Path, path::PathBuf, time::Instant};
 

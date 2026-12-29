@@ -1,4 +1,4 @@
-//! ASCII live wallpaper for COSMIC (or any desktop with wlr-layer-shell).
+//! Raster live wallpaper for COSMIC (or any desktop with wlr-layer-shell).
 
 mod canvas;
 mod gpu;
@@ -15,16 +15,16 @@ mod window;
 mod worker;
 mod world;
 
-use ascii_wallpaper_common as common;
+use raster_common as common;
 use std::process::ExitCode;
 
 const HELP: &str = "\
-Animated ASCII wallpaper for COSMIC.
+Raster, a live wallpaper of text characters for COSMIC.
 
-  cosmic-ext-ascii-wallpaper                   run as the wallpaper
-  cosmic-ext-ascii-wallpaper --list            list the scenes
-  cosmic-ext-ascii-wallpaper --check FILE      look for mistakes in a scene file
-  cosmic-ext-ascii-wallpaper --preview OUT     draw to OUT: .png, or a clip as .mp4 (needs ffmpeg)
+  cosmic-ext-raster                   run as the wallpaper
+  cosmic-ext-raster --list            list the scenes
+  cosmic-ext-raster --check FILE      look for mistakes in a scene file
+  cosmic-ext-raster --preview OUT     draw to OUT: .png, or a clip as .mp4 (needs ffmpeg)
 
 Options for --preview:
   --scene NAME|FILE   scene to draw (default: the one in the settings)
@@ -38,7 +38,7 @@ Options for --preview:
   --profile NAME      power profile in the system panel
   --at SECONDS        moment of the animation (default 20)
   --cursor X,Y        try the reaction to the cursor there, X and Y from 0 to 1
-  --event NAME        show a rare event: comet, supernova or lens
+  --event NAME        show a rare event: comet, supernova, lens, or own (layers with every=)
   --seconds S --fps N --crf N    length, speed and quality of a clip
   --size WxH          default 1920x1080
 ";

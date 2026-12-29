@@ -1,11 +1,11 @@
 [package]
-name = "cosmic-ext-ascii-wallpaper-settings"
+name = "cosmic-ext-raster-settings"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-ascii-wallpaper-common = { path = "../common" }
+raster-common = { path = "../common" }
 # only switches on PNG decoding for the preview picture
 image = { version = "0.25", default-features = false, features = ["png"] }
 serde_json = "1"

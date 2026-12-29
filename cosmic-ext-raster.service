@@ -1,10 +1,10 @@
 [Unit]
-Description=ASCII live wallpaper
+Description=Raster live wallpaper
 PartOf=graphical-session.target
 After=graphical-session.target
 
 [Service]
-ExecStart=%h/.local/bin/cosmic-ext-ascii-wallpaper
+ExecStart=%h/.local/bin/cosmic-ext-raster
 Restart=on-failure
 RestartSec=5
 Nice=10

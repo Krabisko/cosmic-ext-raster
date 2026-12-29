@@ -14,7 +14,7 @@ mod seasons;
 mod sky;
 mod weather;
 
-pub use extras::{COMET, Extras, LENS, SUPERNOVA};
+pub use extras::{COMET, Extras, LENS, OWN, SUPERNOVA};
 pub use sky::tone;
 
 use crate::canvas::{Canvas, Dice, mix, scale, times};
@@ -213,7 +213,7 @@ impl World {
         world.backdrop(tone.sky, back, shade);
         // Drawing all still layers before the first moving one only once saves most of the work.
         let mut still = std::mem::replace(&mut world.still, Canvas::new(0, 0, false));
-        while world.layers.first().is_some_and(|l| l.kind == Kind::Static && l.get("n").is_none()) {
+        while world.layers.first().is_some_and(|l| l.kind == Kind::Static && l.get("n").is_none() && l.get("every").is_none()) {
             let layer = world.layers.remove(0);
             world.scene_layer(&mut still, &layer, 0.0);
         }
@@ -285,7 +285,11 @@ impl World {
         self.lens(canvas);
         self.comet(canvas);
         for layer in &self.layers {
-            if layer.kind == Kind::Sky { self.sky_layer(canvas, t) } else { self.scene_layer(canvas, layer, t) }
+            if layer.kind == Kind::Sky {
+                self.sky_layer(canvas, t);
+            } else if let Some(t) = self.layer_time(canvas, layer, t) {
+                self.scene_layer(canvas, layer, t);
+            }
         }
         for (name, at) in &self.particles {
             self.particles(canvas, t, name, *at);
@@ -307,7 +311,9 @@ mod tests {
     use std::{fs, path::Path};
 
     fn file(name: &str) -> SceneFile {
-        parse(&fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../scenes/{name}.txt"))).unwrap())
+        // the lake is not installed: an example for scene authors, and what most of these tests draw
+        let folder = if name.ends_with("lake") { "examples" } else { "scenes" };
+        parse(&fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../{folder}/{name}.txt"))).unwrap())
     }
 
     fn rows(file: &SceneFile) -> usize {
@@ -319,9 +325,7 @@ mod tests {
     }
 
     fn all() -> Vec<String> {
-        let dir = fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../scenes")).unwrap();
-        let names: Vec<_> = dir.map(|e| e.unwrap().path()).filter(|p| p.is_file()).map(|p| p.file_stem().unwrap().to_str().unwrap().to_owned()).collect();
-        names.iter().map(|n| format!("pixels/{n}")).chain(names.clone()).collect()
+        ["milkyway", "pixels/milkyway", "lake", "pixels/lake"].map(str::to_owned).to_vec()
     }
 
     fn conditions(phase: Phase, season: Season, code: i64, wind: f64) -> Conditions {
@@ -378,7 +382,7 @@ mod tests {
 
     #[test]
     fn trees_sway_at_the_top_and_stand_at_the_bottom() {
-        let mut file = file("489830");
+        let mut file = file("lake");
         file.layers.retain(|l| l.is("foliage", "pine"));
         file.layers.truncate(1);
         file.head.insert("sky".into(), "off".into());
@@ -393,7 +397,7 @@ mod tests {
 
     #[test]
     fn weather_and_season_change_the_picture() {
-        let file = file("413150");
+        let file = file("lake");
         let base = picture(&World::new(rows(&file), &file, &usual()), 5.0);
         let day = Phase::Day;
         for now in [
@@ -409,7 +413,7 @@ mod tests {
 
     #[test]
     fn water_mirrors_the_scene() {
-        let c = picture(&make(&file("default"), &usual()), 3.0);
+        let c = picture(&make(&file("lake"), &usual()), 3.0);
         assert!(c.cells.iter().filter(|x| x.water > 0.0).count() > 500);
     }
 
@@ -417,7 +421,7 @@ mod tests {
     fn absurd_numbers_do_not_crash() {
         let kinds = ["sway amp=1e30", "bob amp=1e30 period=0", "orbit rx=-1e30 period=0", "fly speed=-1e20 span=1e20", "drop speed=1e30 gap=-1e30", "scroll speed=-1e20",
             "flow speed=-1e20", "fall speed=1e30", "swirl squash=0 arms=1e9 speed=1e20", "spin squash=0 period=0", "spin cx=1e30 cy=-1e30 squash=1e30 tilt=1e30", "spin fill=0 period=1e-30 squash=0", "shimmer amp=1e30", "pulse period=0", "blink period=0 off=-5", "type speed=-5 hold=-9",
-            "static n=0 i=-1 fps=1e30", "static r=1e12 c=-1e12", "static r=-1e12 c=1e12"];
+            "static n=0 i=-1 fps=1e30", "static r=1e12 c=-1e12", "static r=-1e12 c=1e12", "static every=1e38 lasts=-1", "static every=-1 lasts=1e38"];
         for words in kinds {
             let text = format!("stars: 2000000000\nplants: -1e20\nparticles: smoke@1e30,-1e30 smoke rain snow\n--- layer {words}\nab\ncd\n");
             crate::scene::check(&text);
@@ -426,6 +430,22 @@ mod tests {
                 picture(&w, t);
             }
         }
+    }
+
+    #[test]
+    fn a_rare_layer_is_there_only_now_and_then() {
+        let text = "sky: off\n--- layer every=60 lasts=10 r=0 c=0\n#\n";
+        assert_eq!(crate::scene::check(text), []);
+        let w = make(&parse(text), &usual());
+        let seen = |clock: f64, force| {
+            let mut c = Canvas::new(w.still.rows, w.still.cols, false);
+            (c.clock, c.force) = (clock, force);
+            w.frame(&mut c, 1.0);
+            c.cells.iter().any(|x| x.ch == f32::from(b'#'))
+        };
+        let times = (0..7200).filter(|s| seen(1.7e9 + *s as f64, None)).count();
+        assert!((1..=30).contains(&times), "{times}");
+        assert!(seen(0.0, Some((extras::OWN, 0.5))));
     }
 
     #[test]
