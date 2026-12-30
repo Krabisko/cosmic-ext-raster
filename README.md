@@ -27,9 +27,11 @@ libxkbcommon, and a graphics card with Vulkan. A Nerd Font such as JetBrainsMono
 - Pop!_OS, Ubuntu: `sudo apt install build-essential pkg-config libcairo2-dev libwayland-dev libxkbcommon-dev`, and Rust from
   [rustup.rs](https://rustup.rs) if the packaged one is too old
 
-Then, in this folder:
+Then:
 
 ```bash
+git clone https://github.com/Krabisko/cosmic-ext-raster.git
+cd cosmic-ext-raster
 ./install.sh
 ```
 
@@ -51,13 +53,14 @@ Open **Raster** from the launcher.
 | Effects | Day and night, weather, seasons, particles, glow, darker corners |
 | Milky Way | Cursor, galaxy, rare events, background |
 | Motion and power | Animation, frames per second for each power profile |
-| Create | Appears on request: guide, scene folder, hide or delete scenes, follow my games |
+| Create | Appears on request: guide, scene folder, hide or delete scenes, "Follow my games" (shows a scene named after a Steam app id once you play that game) |
 
 The same settings are in `~/.config/cosmic-ext-raster/config.toml`; see
 [config.example.toml](config.example.toml).
 
 **Privacy:** the only thing sent out is the name of your city and its coordinates, to
-[open-meteo.com](https://open-meteo.com), and only if you enter a city.
+[open-meteo.com](https://open-meteo.com), and only if you enter a city. Weather data by
+[Open-Meteo](https://open-meteo.com), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## Command line
 
@@ -68,6 +71,8 @@ cosmic-ext-raster --preview out.png --hour 22
 cosmic-ext-raster --preview out.mp4 --event comet --seconds 10
 ```
 
+`.mp4` previews need `ffmpeg`.
+
 ## For developers
 
 | Folder | Contents |
@@ -76,6 +81,7 @@ cosmic-ext-raster --preview out.mp4 --event comet --seconds 10
 | `settings/` | The settings app (libcosmic) |
 | `common/` | Settings file and scene search, used by both |
 | `scenes/` | The Milky Way, painted by `python art/milkyway.py` (needs numpy and pillow) |
+| `art/` | Python code that paints the bundled scenes |
 | `examples/` | A second scene to learn from; not installed |
 
 See [docs/CREATE.md](docs/CREATE.md). `cargo test` runs all tests.
