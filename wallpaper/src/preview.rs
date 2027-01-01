@@ -20,6 +20,7 @@ pub fn run(out: &str, args: &[String]) -> Result<(), String> {
     let (mut size, mut seconds, mut fps, mut crf, mut at) = ((1920, 1080), 6.0, 30.0, 21.0, 20.0);
     let (mut code, mut temp, mut wind) = (None, 8.0, 14.0);
     let mut sample = false;
+    let mut second = None;
     let mut cursor: Option<[f32; 2]> = None;
     let mut event: Option<usize> = None;
     let game = state.seen.map(|s| Game { appid: s.appid, name: s.name, running: false });
@@ -60,6 +61,7 @@ pub fn run(out: &str, args: &[String]) -> Result<(), String> {
             "--wind" => wind = number()?,
             "--game" => data.game = Some(Game { appid: String::new(), name: value.clone(), running: true }),
             "--profile" => data.profile = Some(value.clone()),
+            "--second" => second = Some(number()?.clamp(0.0, 59.999)),
             "--at" => at = number()?,
             "--event" => {
                 let (kind, key) = match value.as_str() {
@@ -88,6 +90,9 @@ pub fn run(out: &str, args: &[String]) -> Result<(), String> {
             _ => return Err(format!("unknown option {key}; see --help")),
         }
     }
+    // a still picture shows settled digits, not a change half way
+    let s = second.unwrap_or(if out.ends_with(".mp4") { f64::from(now.second()) } else { f64::from(now.second().max(2)) });
+    now = now.with_second(s as u32).and_then(|t| t.with_nanosecond((s.fract() * 1e9) as u32)).ok_or("--second: no such time")?;
     // a cursor with nothing that answers it would show nothing: then try the light
     if cursor.is_some() && !config.on.animate_stars {
         config.on.animate_cursor = true;

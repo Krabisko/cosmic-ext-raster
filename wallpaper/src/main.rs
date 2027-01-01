@@ -1,6 +1,7 @@
 //! Raster live wallpaper for COSMIC (or any desktop with wlr-layer-shell).
 
 mod canvas;
+mod clockface;
 mod gpu;
 mod metrics;
 mod overlay;
@@ -30,6 +31,7 @@ Options for --preview:
   --scene NAME|FILE   scene to draw (default: the one in the settings)
   --set KEY=VALUE     use another setting, for example --set show_disk=true
   --hour H            time of day, for example 18.5
+  --second S          second of the minute; digits change during the first 1.4
   --season NAME       winter, spring, summer or autumn
   --weather CODE      sample weather: 0 clear, 3 overcast, 45 fog, 63 rain, 73 snow, 95 storm
   --temp C --wind KMH for the sample weather

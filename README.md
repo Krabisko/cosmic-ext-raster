@@ -47,7 +47,7 @@ Open **Raster** from the launcher.
 | Page | What is there |
 |---|---|
 | Scene | On/off, ASCII or pixels, COSMIC look and its colour, lock screen, "Create your own" |
-| Clock and panels | Drag the clock and both panels in the picture; clock size; seconds, date, panels, space for the dock |
+| Clock and panels | Drag the clock and both panels in the picture; clock size; seconds, date, panels, space for the dock; 11 clock styles, 7 digit animations at each new minute (off at first), 6 panel styles (`clock_style`, `clock_change`, `panel_style` in `config.toml`) |
 | Metrics | A switch for every row of the system panel |
 | Weather | Your city, and what the weather panel shows |
 | Effects | Day and night, weather, seasons, particles, glow, darker corners |

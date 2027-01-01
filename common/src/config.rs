@@ -5,6 +5,12 @@ use crate::{ClockPlace, config_file};
 use std::{fs, io, path::Path};
 use toml_edit::{Array, DocumentMut, Item, TomlError, value};
 
+/// The looks to pick from: the name in config.toml and the label in the app. The first one is the usual one.
+pub const CLOCK_STYLES: &[(&str, &str)] = &[("blocks", "Blocks"), ("tiles", "Tiles"), ("dots", "Dots"), ("led", "LED board"), ("segments", "Seven segments"), ("neon", "Neon tubes"), ("outline", "Outline"), ("stripes", "Stripes"), ("cubes", "3D cubes"), ("numbers", "Made of numbers"), ("flip", "Flip cards")];
+/// What a digit does when it changes.
+pub const CLOCK_CHANGES: &[(&str, &str)] = &[("none", "Nothing"), ("morph", "Morph"), ("debris", "Fall apart"), ("rain", "Rain"), ("explode", "Explode"), ("swirl", "Swirl"), ("dissolve", "Dissolve"), ("roll", "Roll")];
+pub const PANEL_STYLES: &[(&str, &str)] = &[("classic", "Classic"), ("minimal", "Minimal"), ("card", "Card"), ("glass", "Glass"), ("double", "Double line"), ("brackets", "Corners")];
+
 macro_rules! switches {
     ($($(#[$doc:meta])* $key:ident = $default:literal,)*) => {
         /// Everything that can be turned on and off; each one is a key in config.toml.
@@ -115,6 +121,10 @@ pub struct Config {
     /// The settings app shows its page for making one's own scenes.
     pub creator_page: bool,
     pub clock: ClockPlace,
+    /// One name from `CLOCK_STYLES`, `CLOCK_CHANGES` and `PANEL_STYLES`.
+    pub clock_style: String,
+    pub clock_change: String,
+    pub panel_style: String,
     /// In percent of the usual size at that place.
     pub clock_size: i64,
     /// For `ClockPlace::Custom`, in percent of the free room: 0 = left or top edge, 100 = right or bottom edge.
@@ -157,6 +167,9 @@ impl Default for Config {
             hidden: vec![],
             creator_page: false,
             clock: ClockPlace::Center,
+            clock_style: "blocks".into(),
+            clock_change: "none".into(),
+            panel_style: "classic".into(),
             clock_size: 100,
             clock_x: 50.0,
             clock_y: 34.0,
@@ -203,7 +216,11 @@ impl Config {
                 on.set(key, v);
             }
         }
+        let choice = |key: &str, list: &[(&str, &str)]| string(key).filter(|s| list.iter().any(|c| c.0 == s)).unwrap_or_else(|| list[0].0.into());
         Ok(Self {
+            clock_style: choice("clock_style", CLOCK_STYLES),
+            clock_change: choice("clock_change", CLOCK_CHANGES),
+            panel_style: choice("panel_style", PANEL_STYLES),
             city: string("city").unwrap_or_default(),
             game_sync: flag("game_sync").unwrap_or(picked.is_none()),
             scene: picked.unwrap_or(d.scene),
@@ -257,6 +274,9 @@ impl Config {
         set("creator_page", value(self.creator_page));
         set("hidden", value(self.hidden.iter().collect::<Array>()));
         set("clock", value(self.clock.name()));
+        set("clock_style", value(&self.clock_style));
+        set("clock_change", value(&self.clock_change));
+        set("panel_style", value(&self.panel_style));
         set("clock_size", value(self.clock_size));
         set("clock_x", value(self.clock_x));
         set("clock_y", value(self.clock_y));
@@ -334,6 +354,7 @@ mod tests {
         let mut config = Config { city: "Košice".into(), fps_balanced: 20, cursor_strength: 30, arms_strength: 70, flare_every: 90, stars_strength: 80, creator_page: true, deep_strength: 40, shoot_every: 600, comet_minutes: 9, supernova_minutes: 99, lens_minutes: 7, ..Config::default() };
         config.on.show_disk = true;
         config.pixels = true;
+        (config.clock_style, config.clock_change, config.panel_style) = ("neon".into(), "debris".into(), "glass".into());
         config.on.glow = false;
         config.cosmic_color = "#5000ff".into();
         config.cosmic_color2 = "#ff5000".into();

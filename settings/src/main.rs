@@ -2,7 +2,7 @@
 
 mod drag;
 
-use raster_common::{ClockPlace, Config, NAME, PANEL_WIDTH, TH, WEATHER_LINES, find_scene, personal_scenes, scenes, state_file};
+use raster_common::{CLOCK_CHANGES, CLOCK_STYLES, PANEL_STYLES, ClockPlace, Config, NAME, PANEL_WIDTH, TH, WEATHER_LINES, find_scene, personal_scenes, scenes, state_file};
 use cosmic::app::{Core, Settings, Task};
 use cosmic::iced::{Alignment, Length, Size, Subscription};
 use cosmic::widget::{self, icon, nav_bar, settings};
@@ -57,6 +57,9 @@ enum Message {
     OpenFolder,
     Switch(&'static str, bool),
     Clock(usize),
+    ClockStyle(usize),
+    ClockChange(usize),
+    PanelStyle(usize),
     ClockSize(i64),
     ClockX(i64),
     ClockY(i64),
@@ -111,6 +114,9 @@ struct App {
     /// Waits for the second click.
     deleting: Option<String>,
     clocks: Vec<&'static str>,
+    clock_styles: Vec<&'static str>,
+    clock_changes: Vec<&'static str>,
+    panel_styles: Vec<&'static str>,
     styles: Vec<&'static str>,
     colors: Vec<&'static str>,
     status: Status,
@@ -392,6 +398,7 @@ impl App {
                 .add(settings::item::builder("Left to right").description("Or drag the panel in the picture").control(slider(at.0.round() as i64, 0..=100, 1, x, "%")))
                 .add(settings::item::builder("Top to bottom").control(slider(at.1.round() as i64, 0..=100, 1, y, "%")))
         };
+        let chosen = |list: &[(&str, &str)], name: &str| list.iter().position(|c| c.0 == name);
         vec![
             widget::container(self.drag_picture()).max_width(720.0).center_x(Length::Fill).into(),
             settings::section()
@@ -403,6 +410,12 @@ impl App {
                 .into(),
             self.section("Clock", &[("show_clock", "Clock", ""), ("show_seconds", "Seconds bar", ""), ("show_date", "Date", "")]),
             self.section("Panels on the desktop", &[("show_system", "System panel", "Its rows are on the Metrics page"), ("show_weather", "Weather panel", "")]),
+            settings::section()
+                .title("Looks")
+                .add(settings::item::builder("Clock style").control(widget::dropdown(&self.clock_styles, chosen(CLOCK_STYLES, &self.config.clock_style), Message::ClockStyle)))
+                .add(settings::item::builder("When the time changes").description("Only while the wallpaper moves").control(widget::dropdown(&self.clock_changes, chosen(CLOCK_CHANGES, &self.config.clock_change), Message::ClockChange)))
+                .add(settings::item::builder("Panel style").control(widget::dropdown(&self.panel_styles, chosen(PANEL_STYLES, &self.config.panel_style), Message::PanelStyle)))
+                .into(),
             place_of("System panel position", self.config.system_at, Message::SystemX, Message::SystemY).into(),
             place_of("Weather panel position", self.config.weather_at, Message::WeatherX, Message::WeatherY).into(),
             settings::section()
@@ -628,6 +641,9 @@ impl Application for App {
             managing: false,
             deleting: None,
             clocks: vec!["Center", "Bottom right", "Custom"],
+            clock_styles: CLOCK_STYLES.iter().map(|c| c.1).collect(),
+            clock_changes: CLOCK_CHANGES.iter().map(|c| c.1).collect(),
+            panel_styles: PANEL_STYLES.iter().map(|c| c.1).collect(),
             styles: vec!["ASCII characters", "Pixels"],
             colors: COLORS.map(|c| c.0).to_vec(),
             config,
@@ -756,6 +772,17 @@ impl Application for App {
             Message::Clock(i) => {
                 if let Some(place) = ClockPlace::ALL.get(i) {
                     self.config.place_clock(*place, PREVIEW_HEIGHT);
+                    return self.changed();
+                }
+            }
+            Message::ClockStyle(i) | Message::ClockChange(i) | Message::PanelStyle(i) => {
+                let (value, list) = match message {
+                    Message::ClockStyle(_) => (&mut self.config.clock_style, CLOCK_STYLES),
+                    Message::ClockChange(_) => (&mut self.config.clock_change, CLOCK_CHANGES),
+                    _ => (&mut self.config.panel_style, PANEL_STYLES),
+                };
+                if let Some(choice) = list.get(i) {
+                    *value = choice.0.into();
                     return self.changed();
                 }
             }
@@ -921,6 +948,9 @@ mod tests {
             Message::Moved(Item::Clock, -50.0, 300.0), // becomes custom, half the number for the same size
             Message::ClockY(70),
             Message::Style(1),
+            Message::ClockStyle(5),
+            Message::ClockChange(2),
+            Message::PanelStyle(3),
             Message::Color(1),
             Message::Hide("arch".into(), true),
             Message::Hide("pop".into(), true),
@@ -948,6 +978,9 @@ mod tests {
             creator_page: true,
             scene: "275850".into(),
             pixels: true,
+            clock_style: "neon".into(),
+            clock_change: "debris".into(),
+            panel_style: "glass".into(),
             cosmic_color: "#5000ff".into(),
             hidden: vec!["arch".into()],
             clock: ClockPlace::Custom,

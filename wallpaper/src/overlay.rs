@@ -7,6 +7,7 @@ use crate::scene::Rgb;
 use crate::times::{Phase, Season};
 use crate::weather::{Icon, Weather, describe};
 use crate::world::tone;
+use crate::clockface::{self, Piece};
 use raster_common::{Config, PANEL_WIDTH as WIDE, SCREEN, TH, TW, WEATHER_LINES};
 use cairo::{Antialias, Context, FontOptions, FontSlant, FontWeight, Format, HintMetrics, ImageSurface, LinearGradient};
 use chrono::{DateTime, Local, Timelike};
@@ -53,20 +54,62 @@ fn pixel_color(ch: u8) -> Rgb {
     }
 }
 
-fn digit(ch: char) -> [&'static str; 7] {
-    match ch {
-        '0' => ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
-        '1' => ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
-        '2' => ["01110", "10001", "00001", "00110", "01000", "10000", "11111"],
-        '3' => ["11110", "00001", "00001", "01110", "00001", "00001", "11110"],
-        '4' => ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
-        '5' => ["11111", "10000", "11110", "00001", "00001", "10001", "01110"],
-        '6' => ["00110", "01000", "10000", "11110", "10001", "10001", "01110"],
-        '7' => ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
-        '8' => ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
-        '9' => ["01110", "10001", "10001", "01111", "00001", "00010", "01100"],
-        _ => ["000", "010", "010", "000", "010", "010", "000"],
+fn rounded(cr: &Context, x: f64, y: f64, w: f64, h: f64, r: f64) {
+    cr.new_sub_path();
+    for (cx, cy, a) in [(x + w - r, y + r, -90.0f64), (x + w - r, y + h - r, 0.0), (x + r, y + h - r, 90.0), (x + r, y + r, 180.0)] {
+        cr.arc(cx, cy, r, a.to_radians(), (a + 90.0).to_radians());
     }
+    cr.close_path();
+}
+
+/// Add one lit cell of the clock to the path.
+fn cell(cr: &Context, style: &str, x: f64, y: f64, w: f64, h: f64) {
+    match style {
+        "dots" | "led" => {
+            cr.new_sub_path();
+            cr.arc(x + w / 2.0, y + h / 2.0, 0.45 * w.min(h), 0.0, std::f64::consts::TAU);
+        }
+        "tiles" => rounded(cr, x + 0.06 * w, y + 0.06 * h, 0.88 * w, 0.88 * h, 0.22 * w.min(h)),
+        // neighbours touch, so that they read as bars
+        "segments" => cr.rectangle(x - 0.02 * w, y - 0.02 * h, 1.04 * w, 1.04 * h),
+        "outline" => cr.rectangle(x + 0.1 * w, y + 0.1 * h, 0.8 * w, 0.8 * h),
+        "stripes" => {
+            for k in 0..3 {
+                cr.rectangle(x, y + f64::from(k) * h / 3.0, w, h / 5.0);
+            }
+        }
+        _ => cr.rectangle(x, y, w, h),
+    }
+}
+
+/// Tubes of light from each piece to its neighbours.
+fn neon(cr: &Context, glyphs: &[(f64, char, Vec<Piece>)], top: f64, bw: f64, bh: f64) -> Result<(), cairo::Error> {
+    let near = |a: &Piece, x: f64, y: f64| (a.x - x).abs() < 0.3 && (a.y - y).abs() < 0.3;
+    cr.save()?;
+    cr.set_line_cap(cairo::LineCap::Round);
+    for (x, _, pieces) in glyphs {
+        let at = |p: &Piece| (x + (p.x + 0.5) * bw, top + (p.y + 0.5) * bh);
+        for (i, a) in pieces.iter().enumerate().filter(|(_, p)| p.size > 0.02) {
+            let (ax, ay) = at(a);
+            cr.move_to(ax, ay);
+            cr.line_to(ax, ay);
+            for b in pieces[i + 1..].iter().filter(|p| p.size > 0.02) {
+                let (dx, dy) = ((a.x - b.x).abs(), (a.y - b.y).abs());
+                // a slant only where no corner leads there already
+                if dx < 1.1 && dy < 1.1 && (dx < 0.3 || dy < 0.3 || !pieces.iter().any(|c| near(c, a.x, b.y) || near(c, b.x, a.y))) {
+                    let (bx, by) = at(b);
+                    cr.move_to(ax, ay);
+                    cr.line_to(bx, by);
+                }
+            }
+        }
+    }
+    cr.set_line_width(0.5 * bw);
+    cr.stroke_preserve()?;
+    cr.set_source_rgba(1.0, 1.0, 1.0, 0.9);
+    cr.set_line_width(0.14 * bw);
+    cr.stroke()?;
+    cr.restore()
 }
 
 /// Select a monospace font so that every character is exactly `advance` pixels wide.
@@ -133,6 +176,8 @@ struct Pen<'a> {
     k: f64,
     light: Vec<[f32; 4]>,
     pixels: bool,
+    /// The panel style.
+    frame: &'a str,
     /// Background of the panels in the COSMIC look.
     base: Option<Rgb>,
 }
@@ -158,6 +203,7 @@ impl Overlay {
                 k,
                 light: vec![[0.0; 4]; size.rows * size.cols],
                 pixels: facts.config.pixels,
+                frame: &facts.config.panel_style,
                 base: facts.desktop.map(|d| d.base),
             };
             let on = &facts.config.on;
@@ -408,8 +454,69 @@ impl Pen<'_> {
         self.text(x, y + h - TH, &format!("'{}'", "-".repeat(PANEL - 2)), self.accent, 1.0)
     }
 
+    /// The other panel styles; the rows inside stay where they are.
+    fn framed(&self, x: f64, y: f64, h: f64, title: &str) -> Drawn {
+        let (cr, base) = (self.cr, self.base.unwrap_or([10.0, 14.0, 28.0]));
+        let r = if self.frame == "double" || self.frame == "brackets" { 1.0 } else { 14.0 };
+        let (top, high) = (y + 6.0, h - 10.0);
+        cr.new_path();
+        rounded(cr, x, top, WIDE, high, r);
+        self.source(base, match self.frame { "minimal" => 0.35, "glass" => 0.45, "card" => 0.96, _ => 0.7 });
+        cr.fill()?;
+        cr.save()?;
+        match self.frame {
+            "card" => {
+                self.source(self.accent, 1.0);
+                cr.rectangle(x + 14.0, top, WIDE - 28.0, 3.0);
+                cr.fill()?;
+            }
+            "glass" => {
+                let sheen = LinearGradient::new(0.0, top, 0.0, top + high);
+                sheen.add_color_stop_rgba(0.0, 1.0, 1.0, 1.0, 0.16);
+                sheen.add_color_stop_rgba(0.5, 1.0, 1.0, 1.0, 0.03);
+                sheen.add_color_stop_rgba(1.0, 1.0, 1.0, 1.0, 0.07);
+                rounded(cr, x, top, WIDE, high, r);
+                cr.set_source(&sheen)?;
+                cr.fill_preserve()?;
+                cr.set_source_rgba(1.0, 1.0, 1.0, 0.3);
+                cr.set_line_width(1.0);
+                cr.stroke()?;
+            }
+            "double" => {
+                self.source(self.accent, 0.9);
+                cr.set_line_width(1.5);
+                for inset in [1.0, 5.0] {
+                    cr.rectangle(x + inset, top + inset, WIDE - 2.0 * inset, high - 2.0 * inset);
+                }
+                cr.stroke()?;
+            }
+            "brackets" => {
+                self.source(self.accent, 1.0);
+                cr.set_line_width(3.0);
+                for (cx, cy, dx, dy) in [(x, top, 1.0, 1.0), (x + WIDE, top, -1.0, 1.0), (x, top + high, 1.0, -1.0), (x + WIDE, top + high, -1.0, -1.0)] {
+                    cr.move_to(cx + dx * 22.0, cy);
+                    cr.line_to(cx, cy);
+                    cr.line_to(cx, cy + dy * 18.0);
+                }
+                cr.stroke()?;
+            }
+            _ => {}
+        }
+        cr.restore()?;
+        if self.frame == "double" || self.frame == "card" {
+            // the title breaks the lines instead of being crossed by them
+            self.source(base, 1.0);
+            cr.rectangle(x + 4.0 * TW, y + 3.0, (title.len() + 2) as f64 * TW, TH - 2.0);
+            cr.fill()?;
+        }
+        self.text(x + 5.0 * TW, y + 3.0, title, self.accent, 1.0)
+    }
+
     fn panel(&self, x: f64, y: f64, lines: usize, title: &str) -> Drawn {
         let (cr, h) = (self.cr, lines as f64 * TH);
+        if self.frame != "classic" {
+            return self.framed(x, y, h, title);
+        }
         if let Some(base) = self.base {
             return self.window(x, y, h, title, base);
         }
@@ -559,24 +666,45 @@ impl Pen<'_> {
         let place = facts.config.clock_box(self.height, self.size.logical_height.into());
         let (left, top, width, high, small) = (place.left, place.top, place.width, place.digits, place.text);
         let (bw, bh) = (4.0 * TW * place.scale, 2.0 * TH * place.scale);
-        // The number of characters per block follows the size, so that these stay about as large.
-        let (sx, sy) = if place.scale < 0.75 { (2, 1) } else if place.scale < 1.5 { (4, 2) } else { (8, 4) };
-        let char_size = bw / (sx as f64 * TW);
-        let glyphs: Vec<_> = now.format("%H:%M").to_string().chars().map(digit).collect();
-        let (mut blocks, mut x) = (Vec::new(), left);
-        for g in &glyphs {
-            for (r, bits) in g.iter().enumerate() {
-                blocks.extend(bits.bytes().enumerate().filter(|(_, b)| *b == b'1').map(|(c, _)| (x + c as f64 * bw, top + r as f64 * bh)));
+        let style = facts.config.clock_style.as_str();
+        let progress = clockface::progress(facts.config, now, facts.moving);
+        let text = now.format("%H:%M").to_string();
+        let before = if progress.is_some() { (*now - chrono::Duration::minutes(1)).format("%H:%M").to_string() } else { text.clone() };
+        // Each character: its left edge, itself and the pieces it is made of right now.
+        let (mut glyphs, mut x) = (Vec::new(), left);
+        for (new, old) in text.chars().zip(before.chars()) {
+            let pieces = clockface::change(&clockface::digit(old, style), &clockface::digit(new, style), &facts.config.clock_change, progress.unwrap_or(1.0));
+            glyphs.push((x, new, pieces));
+            x += (clockface::wide(new) + 1.0) * bw;
+        }
+        // x, y and size of every piece; too small ones are left out, cairo cannot scale to nothing.
+        let blocks: Vec<(f64, f64, f64, char)> = glyphs.iter().flat_map(|(x, ch, pieces)| pieces.iter().filter(|p| p.size > 0.02).map(move |p| (x + p.x * bw, top + p.y * bh, p.size, *ch))).collect();
+        if style == "flip" {
+            for (x, ch, _) in &glyphs {
+                let (x, y, w, h) = (x - 0.4 * bw, top - 0.4 * bh, (clockface::wide(*ch) + 0.8) * bw, 7.8 * bh);
+                rounded(cr, x, y, w, h, 0.5 * bw);
+                cr.set_source_rgba(0.04, 0.05, 0.09, 0.88);
+                cr.fill()?;
             }
-            x += (g[0].len() + 1) as f64 * bw;
         }
         for (grow, alpha) in [(13.0, 0.10), (8.0, 0.16), (4.0, 0.30)] {
             // soft dark edge
             let grow = grow * small;
-            for (bx, by) in &blocks {
-                cr.rectangle(bx - grow, by - grow + 3.0 * small, bw + 2.0 * grow, bh + 2.0 * grow);
+            for &(bx, by, s, _) in &blocks {
+                cr.rectangle(bx + bw * (1.0 - s) / 2.0 - grow, by + bh * (1.0 - s) / 2.0 - grow + 3.0 * small, bw * s + 2.0 * grow, bh * s + 2.0 * grow);
             }
             cr.set_source_rgba(0.01, 0.015, 0.05, alpha);
+            cr.fill()?;
+        }
+        // what is not lit, faintly
+        if style == "led" || style == "segments" {
+            self.source(self.accent, 0.16);
+            for (x, ch, _) in &glyphs {
+                let all = if !ch.is_ascii_digit() { vec![] } else if style == "segments" { clockface::digit('8', style) } else { (0..35).map(|i| (f64::from(i % 5), f64::from(i / 5))).collect() };
+                for (c, r) in all {
+                    cell(cr, style, x + c * bw, top + r * bh, bw, bh);
+                }
+            }
             cr.fill()?;
         }
         let shade = LinearGradient::new(0.0, top, 0.0, top + high);
@@ -584,23 +712,71 @@ impl Pen<'_> {
             let v = rgb.map(|v: f32| f64::from(v.min(255.0)) / 255.0);
             shade.add_color_stop_rgb(at, v[0], v[1], v[2]);
         }
+        // The number of characters per block follows the size, so that these stay about as large.
+        let (sx, sy) = if place.scale < 0.75 { (2, 1) } else if place.scale < 1.5 { (4, 2) } else { (8, 4) };
+        let char_size = bw / (sx as f64 * TW);
         let hashes = "#".repeat(sx);
         for shadow in [true, false] {
             let off = if shadow { 5.0 * small } else { 0.0 };
             if shadow { self.source(scale(self.accent, 0.35), 0.8) } else { cr.set_source(&shade)? }
-            for (bx, by) in &blocks {
-                if self.pixels {
-                    cr.rectangle(bx + off, by + off, bw, bh);
-                    continue;
+            if style == "neon" {
+                if !shadow {
+                    neon(cr, &glyphs, top, bw, bh)?;
                 }
+                continue;
+            }
+            if style == "cubes" && !shadow {
+                // sides: darker copies stepping down to the right
                 cr.save()?;
-                cr.translate(bx + off, by + off);
-                cr.scale(char_size, char_size);
-                for k in 0..sy {
-                    cr.move_to(0.0, (k as f64 + 0.76) * TH);
-                    cr.show_text(&hashes)?;
+                self.source(scale(self.accent, 0.55), 1.0);
+                for step in (1..=6).rev() {
+                    let d = f64::from(step) * 0.05;
+                    for &(bx, by, s, _) in &blocks {
+                        cr.rectangle(bx + bw * (1.0 - s) / 2.0 + d * bw, by + bh * (1.0 - s) / 2.0 + d * bw, bw * s * 0.86, bh * s * 0.86);
+                    }
+                    cr.fill()?;
                 }
                 cr.restore()?;
+            }
+            for &(bx, by, s, ch) in &blocks {
+                let (w, h) = (bw * s, bh * s);
+                let (px, py) = (bx + off + (bw - w) / 2.0, by + off + (bh - h) / 2.0);
+                match style {
+                    "blocks" | "flip" if !self.pixels => {
+                        cr.save()?;
+                        cr.translate(px, py);
+                        cr.scale(char_size * s, char_size * s);
+                        for k in 0..sy {
+                            cr.move_to(0.0, (k as f64 + 0.76) * TH);
+                            cr.show_text(&hashes)?;
+                        }
+                        cr.restore()?;
+                    }
+                    "numbers" => {
+                        // two small copies of the digit fill the cell
+                        cr.save()?;
+                        cr.translate(px, py);
+                        cr.scale(w / (2.0 * TW), h / TH);
+                        cr.move_to(0.0, 0.76 * TH);
+                        let ch = if ch == ':' { '#' } else { ch };
+                        cr.show_text(&format!("{ch}{ch}"))?;
+                        cr.restore()?;
+                    }
+                    "cubes" => cr.rectangle(px, py, w * 0.86, h * 0.86),
+                    _ => cell(cr, style, px, py, w, h),
+                }
+            }
+            if style == "outline" {
+                cr.set_line_width(2.5 * small);
+                cr.stroke()?;
+            } else {
+                cr.fill()?;
+            }
+        }
+        if style == "flip" {
+            cr.set_source_rgba(0.0, 0.0, 0.0, 0.75);
+            for (x, ch, _) in &glyphs {
+                cr.rectangle(x - 0.4 * bw, top + 3.5 * bh - small, (clockface::wide(*ch) + 0.8) * bw, 2.0 * small);
             }
             cr.fill()?;
         }
@@ -609,7 +785,7 @@ impl Pen<'_> {
         let offset = (self.size.rows * self.size.ch) as f64 / self.k - self.height;
         let glow = if facts.phase == Phase::Day { 0.4 } else { 0.75 };
         let light = scale(self.accent, glow);
-        for (bx, by) in &blocks {
+        for &(bx, by, ..) in &blocks {
             let (r0, c0) = (((by + offset) / cell_h) as usize, (bx / cell_w) as usize);
             for r in r0..(r0 + ((bh / cell_h).round() as usize).max(1)).min(self.size.rows) {
                 for c in c0..(c0 + ((bw / cell_w).round() as usize).max(1)).min(self.size.cols) {

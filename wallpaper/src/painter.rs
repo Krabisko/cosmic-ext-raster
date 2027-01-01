@@ -239,7 +239,8 @@ impl Painter {
             (self.world_key, fresh) = (key, true);
         }
         let second = (moving && on.show_seconds).then(|| now.second());
-        let key = format!("{} {} {second:?} {moving} {phase:?} {config:?} {:?} {:?}", data.version, now.minute(), self.accent, self.desktop);
+        let step = crate::clockface::progress(config, &now, moving).map(|p| (p * 1000.0) as u32);
+        let key = format!("{step:?} {} {} {second:?} {moving} {phase:?} {config:?} {:?} {:?}", data.version, now.minute(), self.accent, self.desktop);
         let sheet = self.sheet.as_ref().unwrap();
         if key != self.overlay_key {
             let facts = Facts { config, data, now, phase, season, sun, weather, accent: self.accent, desktop: self.desktop, moving };
@@ -347,6 +348,20 @@ mod tests {
         orange.on.cosmic_look = true;
         let violet = Config { cosmic_color: "#5000ff".into(), ..orange.clone() };
         assert!(look(&orange) != look(&violet), "the colour changes nothing");
+        let lists: [(&str, &[(&str, &str)]); 2] = [("clock_style", raster_common::CLOCK_STYLES), ("panel_style", raster_common::PANEL_STYLES)];
+        for (key, list) in lists {
+            for cosmic in [false, true] {
+                let mut pictures = vec![];
+                for (name, _) in list {
+                    let mut config = usual.clone();
+                    config.on.cosmic_look = cosmic;
+                    *if key == "clock_style" { &mut config.clock_style } else { &mut config.panel_style } = name.to_string();
+                    let picture = look(&config);
+                    assert!(!pictures.contains(&picture), "{key} {name} looks like another");
+                    pictures.push(picture);
+                }
+            }
+        }
         assert!(look(&usual) == first, "the picture comes back");
     }
 

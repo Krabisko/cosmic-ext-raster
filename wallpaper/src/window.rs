@@ -257,7 +257,10 @@ pub fn run() -> Result<(), String> {
 
 impl App {
     fn fps(&self) -> i64 {
-        self.config.frame_rate(self.data.profile.as_deref(), self.data.game.as_ref().is_some_and(|g| g.running))
+        let fps = self.config.frame_rate(self.data.profile.as_deref(), self.data.game.as_ref().is_some_and(|g| g.running));
+        // the usual rate is too low for the moment in which the digits change
+        let changing = crate::clockface::progress(&self.config, &chrono::Local::now(), fps > 0).is_some();
+        if changing { fps.max(60) } else { fps }
     }
 
     fn news(&mut self, news: News) {

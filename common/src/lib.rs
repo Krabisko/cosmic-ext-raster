@@ -5,7 +5,7 @@ mod config;
 mod scenes;
 
 pub use clock::{ClockBox, ClockPlace, PANEL_EDGE, PANEL_WIDTH, SCREEN, TH, TW, WEATHER_LINES};
-pub use config::{Config, Switches};
+pub use config::{CLOCK_CHANGES, CLOCK_STYLES, PANEL_STYLES, Config, Switches};
 pub use scenes::{Scene, find_scene, scene_folders, scenes};
 
 use std::{env, path::PathBuf};
